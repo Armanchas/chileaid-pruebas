@@ -8,7 +8,7 @@ Plataforma web de gestión de ayuda humanitaria que conecta donantes particulare
 |---|---|
 | [Casos de Uso (CU.md)](documentación/CU.md) | Especificación completa de los 20 casos de uso (actores, flujos, pre/post condiciones) |
 | [Casos de Prueba (TC.md)](documentación/TC.md) | Casos de prueba exitoso / negativo / límite derivados de los casos de uso |
-| [Suite de pruebas (tests/README.md)](tests/README.md) | Pruebas de humo, integración y E2E: cómo correrlas y trazabilidad TC → test |
+| [Pruebas E2E (tests/e2e/README.md)](tests/e2e/README.md) | Pruebas E2E con Cypress: escenarios, cómo ejecutarlas y dónde queda la evidencia |
 
 ---
 
@@ -238,22 +238,15 @@ Ninguna de estas limitaciones bloquea el MVP: los flujos funcionales están comp
 
 ## Pruebas
 
-El proyecto tiene tres niveles de pruebas, trazados a los casos de prueba de [TC.md](documentación/TC.md) (detalle y comandos en [tests/README.md](tests/README.md)):
+Las pruebas E2E validan los flujos de negocio centrales contra el sistema completo levantado con Docker Compose, y se trazan a los casos de prueba de [TC.md](documentación/TC.md) (detalle y comandos en [tests/e2e/README.md](tests/e2e/README.md)):
 
 | Nivel | Dónde vive | Qué cubre | ¿Corre en el pipeline? |
 |---|---|---|---|
-| **Integración** | `chileaid-backend/tests/` (189 tests) | Reglas de negocio que cruzan módulos (no-sobrestock, recepción, inventario, emergencias, rate limiting) | ✅ Etapa `test-backend`, en cada push |
-| **Humo** | `tests/smoke/` | Camino crítico contra un ambiente desplegado (login, consulta, ciclo de donación) | ✅ Etapas `smoke-dev` / `smoke-production` tras cada deploy (solo casos de lectura, `-m "smoke and not mutating"`) |
-| **E2E** | `tests/e2e/` (Gherkin en español + Playwright) | Cinco flujos de negocio completos por navegador (donación, organización, emergencia, cancelación, distribución) | ❌ Solo local, contra `docker compose` (requieren stack completo + navegador y mutan la base de datos) |
+| **E2E** | `tests/e2e/` (Cypress) | Cuatro escenarios del ciclo de vida de un aporte: compromiso con código de seguimiento, confirmación de recepción, rechazo de sobrestock y cancelación | ❌ Solo local, contra `docker compose` (requieren el stack completo y un navegador, y modifican la base de datos) |
 
 ```bash
-# Integración (no necesita ambiente)
-cd chileaid-backend && pytest
-
-# Humo y E2E (contra el stack local)
 docker compose up -d --build
-pip install -r tests/requirements.txt && playwright install chromium
-cd tests && pytest smoke && pytest e2e
+cd tests/e2e && npm install && npm run cy:run
 ```
 
 ---

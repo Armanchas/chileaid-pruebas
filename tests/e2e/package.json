@@ -1,0 +1,16 @@
+{
+  "name": "chileaid-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pruebas E2E de ChileAid con Cypress",
+  "scripts": {
+    "cy:open": "cypress open --e2e --browser chrome",
+    "cy:run": "cypress run --browser chrome",
+    "cy:run:evidencia": "cypress run --browser chrome --expose pausa=2500 --config keystrokeDelay=150",
+    "cy:run:ventana": "cypress run --browser chrome --headed --expose pausa=2500 --config keystrokeDelay=150"
+  },
+  "devDependencies": {
+    "cypress": "^16.5.1",
+    "cypress-mochawesome-reporter": "^5.0.0"
+  }
+}
