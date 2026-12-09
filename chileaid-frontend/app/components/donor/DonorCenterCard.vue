@@ -51,6 +51,7 @@ const coberturaWidth = computed(
 
 <template>
   <article
+    data-cy="centro-card"
     class="glass-auth flex w-full flex-col rounded-2xl p-5 transition-all duration-200
            hover:-translate-y-0.5 hover:shadow-lg hover:shadow-navy-800/10"
   >
@@ -141,6 +142,7 @@ const coberturaWidth = computed(
       variant="navy"
       full-width
       class="mt-4"
+      data-cy="ver-centro"
       :disabled="isCerrado"
       @click="emit('select', center.id)"
     >

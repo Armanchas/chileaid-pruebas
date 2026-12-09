@@ -133,18 +133,20 @@ const ESTADO_LABEL: Record<DonationEstado, string> = {
         <article
           v-for="donation in donations"
           :key="donation.id"
+          data-cy="donacion"
           class="glass-auth rounded-2xl p-5 sm:p-6"
         >
           <!-- Fila superior: estado + código + fecha -->
           <div class="flex items-start justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3">
               <span
+                data-cy="estado-donacion"
                 class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
                 :class="ESTADO_BADGE[donation.estado]"
               >
                 {{ ESTADO_LABEL[donation.estado] }}
               </span>
-              <span class="font-mono text-sm font-bold text-navy-800">
+              <span data-cy="codigo-donacion" class="font-mono text-sm font-bold text-navy-800">
                 {{ donation.codigoSeguimiento }}
               </span>
             </div>
@@ -201,6 +203,7 @@ const ESTADO_LABEL: Record<DonationEstado, string> = {
               :disabled="cancellingId === donation.id"
               class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold
                      text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
+              data-cy="cancelar-donacion"
               @click="onCancel(donation.id)"
             >
               {{ cancellingId === donation.id ? 'Cancelando…' : 'Cancelar donación' }}

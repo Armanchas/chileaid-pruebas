@@ -121,6 +121,7 @@ function onQuantityInput(needId: string, raw: string): void {
             class="mx-auto my-3"
           />
           <p
+            data-cy="codigo-seguimiento"
             class="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-6 py-3
                    text-center font-mono text-2xl font-bold tracking-widest text-navy-800"
           >
@@ -147,7 +148,7 @@ function onQuantityInput(needId: string, raw: string): void {
           </p>
 
           <div class="mt-6 flex flex-col gap-3">
-            <BaseButton variant="navy" full-width @click="emit('go-tracking')">
+            <BaseButton variant="navy" full-width data-cy="ver-donaciones" @click="emit('go-tracking')">
               Ver mis donaciones
             </BaseButton>
             <BaseButton variant="ghost" full-width @click="emit('go-back')">
@@ -240,6 +241,7 @@ function onQuantityInput(needId: string, raw: string): void {
               <div class="shrink-0 sm:w-32">
                 <input
                   type="number"
+                  :data-cy="`cantidad-${need.id}`"
                   min="0"
                   inputmode="numeric"
                   placeholder="0"
@@ -284,6 +286,7 @@ function onQuantityInput(needId: string, raw: string): void {
           <p
             v-if="error"
             role="alert"
+            data-cy="error-donacion"
             class="text-sm font-semibold text-red-600"
           >
             {{ error }}
@@ -291,6 +294,7 @@ function onQuantityInput(needId: string, raw: string): void {
           <BaseButton
             variant="navy"
             full-width
+            data-cy="confirmar-donacion"
             :disabled="!canSubmit"
             class="sm:w-auto sm:self-end"
             @click="emit('submit')"

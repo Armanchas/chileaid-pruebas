@@ -102,8 +102,11 @@ export function useDonationViewModel(centerId: string) {
       donation.value = await donationService.createDonation(input)
       submitted.value = true
     } catch (e) {
+      const status = (e as { statusCode?: number })?.statusCode
       error.value =
-        e instanceof Error ? e.message : 'No se pudo registrar la donación.'
+        status === 422
+          ? 'La cantidad indicada supera lo que falta o la necesidad ya no recibe aportes.'
+          : 'No se pudo registrar la donación. Inténtalo nuevamente.'
     } finally {
       isSubmitting.value = false
     }

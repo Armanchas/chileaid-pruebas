@@ -70,6 +70,7 @@ function confirmManual(): void {
       <div class="mt-1 flex gap-2">
         <input
           id="reception-code"
+          data-cy="codigo-recepcion"
           :value="receptionCode"
           type="text"
           placeholder="CA-XXXXXXXX"
@@ -82,6 +83,7 @@ function confirmManual(): void {
         <BaseButton
           variant="navy"
           size="md"
+          data-cy="confirmar-recepcion"
           :disabled="!receptionCode.trim() || isConfirming"
           @click="confirmManual"
         >
@@ -89,10 +91,10 @@ function confirmManual(): void {
         </BaseButton>
       </div>
 
-      <p v-if="confirmError" class="mt-2 text-sm text-alert">
+      <p v-if="confirmError" data-cy="error-recepcion" class="mt-2 text-sm text-alert">
         {{ confirmError }}
       </p>
-      <p v-else-if="confirmSuccess" class="mt-2 text-sm text-green-600">
+      <p v-else-if="confirmSuccess" data-cy="recepcion-confirmada" class="mt-2 text-sm text-green-600">
         ✓ {{ confirmSuccess }}
       </p>
     </section>
@@ -136,6 +138,7 @@ function confirmManual(): void {
         <li
           v-for="reception in pendingReceptions"
           :key="reception.donationId"
+          data-cy="recepcion-pendiente"
           class="glass-auth rounded-2xl p-4"
         >
           <div class="flex items-center justify-between gap-2">

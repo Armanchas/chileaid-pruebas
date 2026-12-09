@@ -51,6 +51,7 @@ function onSubmit(): void {
         </label>
         <input
           id="login-email"
+          data-cy="login-email"
           :value="email"
           type="email"
           autocomplete="email"
@@ -74,6 +75,7 @@ function onSubmit(): void {
         </label>
         <input
           id="login-password"
+          data-cy="login-password"
           :value="password"
           type="password"
           autocomplete="current-password"
@@ -97,6 +99,7 @@ function onSubmit(): void {
 
       <BaseButton
         type="submit"
+        data-cy="login-submit"
         variant="navy"
         size="lg"
         full-width

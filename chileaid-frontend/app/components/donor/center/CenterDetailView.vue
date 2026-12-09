@@ -87,6 +87,7 @@ const showCompleted = ref(false)
       <div>
         <BaseButton
           variant="navy"
+          data-cy="donar-centro"
           :disabled="center.estado === 'cerrado'"
           @click="emit('donate')"
         >

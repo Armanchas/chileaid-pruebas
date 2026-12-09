@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]
-sqlalchemy>=2.0,<3.0
+sqlalchemy>=2.0,<2.1  # 2.1 usa psycopg 3 por defecto
 psycopg2-binary
 passlib[bcrypt]
 bcrypt<4.1  # passlib 1.7.x rompe con bcrypt >=4.1 (lee bcrypt.__about__, removido)
