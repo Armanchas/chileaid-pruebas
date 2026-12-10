@@ -8,6 +8,7 @@ Plataforma web de gestión de ayuda humanitaria que conecta donantes particulare
 |---|---|
 | [Casos de Uso (CU.md)](documentación/CU.md) | Especificación completa de los 20 casos de uso (actores, flujos, pre/post condiciones) |
 | [Casos de Prueba (TC.md)](documentación/TC.md) | Casos de prueba exitoso / negativo / límite derivados de los casos de uso |
+| [Pruebas de Integración (IT.md)](documentación/IT.md) | Estrategia Híbrida, diseño de casos (`IT-1` a `IT-8`) y evidencia reproducible |
 | [Pruebas E2E (tests/e2e/README.md)](tests/e2e/README.md) | Pruebas E2E con Cypress: escenarios, cómo ejecutarlas y dónde queda la evidencia |
 
 ---

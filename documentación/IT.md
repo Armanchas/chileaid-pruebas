@@ -193,10 +193,110 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 
 ## 3. Implementación
 
-*(Se completará conforme se implementen los fixtures y suites en `chileaid-backend/tests/`.)*
+Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin dependencias de UI ni contenedores externos):
+
+| Archivo | Contenido |
+|---|---|
+| [conftest.py](../chileaid-backend/tests/conftest.py) | BD SQLite temporal limpia por prueba (`base_limpia`), cliente `TestClient`, reseteo de `_s3_client` y fixtures (`crear_usuario`, `crear_organizacion`, `crear_emergencia`, `crear_centro`, `crear_insumo`, `crear_necesidad`, `autenticar`) |
+| [test_base_fixtures.py](../chileaid-backend/tests/integration/test_base_fixtures.py) | Prueba base de integración de autenticación (`/auth/me`) |
+| [test_it_centro_geocoding.py](../chileaid-backend/tests/integration/test_it_centro_geocoding.py) | `IT-1` e `IT-2` (`org_service` ↔ `geocoding_service` con stub `httpx.get` ↔ BD `centers`) |
+| [test_it_documentos_s3.py](../chileaid-backend/tests/integration/test_it_documentos_s3.py) | `IT-3` e `IT-4` (`document_service` ↔ `storage_service` con stub `boto3.client` ↔ BD `organization_documents`) |
+| [test_it_admin_org_activity.py](../chileaid-backend/tests/integration/test_it_admin_org_activity.py) | `IT-5` e `IT-6` (`admin_service` ↔ `activity_service` ↔ BD `organizations` + `activity_log`) |
+| [test_it_ciclo_donacion_stock.py](../chileaid-backend/tests/integration/test_it_ciclo_donacion_stock.py) | `IT-7` e `IT-8` (`donation_service` ↔ `reception_service` ↔ `distribution_service` ↔ BD `needs`/`donations`/`distribution_lots`) |
+
+Cada caso valida:
+1. **Respuesta HTTP/JSON** del controlador FastAPI (`status_code` y DTOs con alias camelCase).
+2. **Estado persistido en BD** (consultas directas con SQLAlchemy tras `db.expire_all()` para evitar lecturas en caché).
+3. **Efectos laterales** (eventos creados en `activity_log`, llamadas registradas en los stubs de `httpx` / `boto3`, cierre automático de necesidades y ausencia de mutaciones en caminos de error).
 
 ---
 
 ## 4. Evidencia Reproducible
 
-*(Se completará al finalizar con los comandos exactos, salida completa de `pytest -m integracion -v` y reporte de cobertura.)*
+### Comandos para levantar entorno y ejecutar pruebas
+
+```bash
+cd chileaid-backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+
+# 1) Ejecutar solo las pruebas de integración
+pytest -m integracion -v
+
+# 2) Ejecutar la suite completa del backend con reporte de cobertura
+pytest --cov --cov-report=term-missing
+```
+
+### Salida de `pytest -m integracion -v`
+
+```text
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+cachedir: .pytest_cache
+rootdir: /home/nico/Documentos/Git/chileaid-pruebas/chileaid-backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, bdd-9.0.1, cov-7.1.0
+collecting ... 
+collected 26 items / 17 deselected / 9 selected                                
+
+tests/integration/test_base_fixtures.py::test_usuario_creado_puede_autenticarse PASSED [ 11%]
+tests/integration/test_it_admin_org_activity.py::test_it_5_admin_aprueba_y_rechaza_orgs_con_auditoria_en_activity_log PASSED [ 22%]
+tests/integration/test_it_admin_org_activity.py::test_it_6_transicion_invalida_409_y_org_inexistente_404_sin_auditoria PASSED [ 33%]
+tests/integration/test_it_centro_geocoding.py::test_it_1_alta_centro_sin_coordenadas_geocodifica_y_persiste PASSED [ 44%]
+tests/integration/test_it_centro_geocoding.py::test_it_2_degradacion_elegante_timeout_nominatim_y_rechazo_emergencia_cerrada PASSED [ 55%]
+tests/integration/test_it_ciclo_donacion_stock.py::test_it_7_ciclo_completo_donacion_recepcion_y_lote_distribucion PASSED [ 66%]
+tests/integration/test_it_ciclo_donacion_stock.py::test_it_8_bloqueo_sobrestock_422_cancelacion_recibida_409_y_stock_insuficiente_422 PASSED [ 77%]
+tests/integration/test_it_documentos_s3.py::test_it_3_documentos_s3_presigned_url_guardado_y_listado PASSED [ 88%]
+tests/integration/test_it_documentos_s3.py::test_it_4_error_s3_sin_config_o_client_error_no_ensucia_bd PASSED [100%]
+
+================= 9 passed, 17 deselected, 5 warnings in 7.02s =================
+```
+
+### Salida de `pytest --cov --cov-report=term-missing`
+
+```text
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/nico/Documentos/Git/chileaid-pruebas/chileaid-backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, bdd-9.0.1, cov-7.1.0
+collecting ... 
+collected 26 items                                                             
+
+tests/integration/test_base_fixtures.py .                                [  3%]
+tests/integration/test_it_admin_org_activity.py ..                       [ 11%]
+tests/integration/test_it_centro_geocoding.py ..                         [ 19%]
+tests/integration/test_it_ciclo_donacion_stock.py ..                     [ 26%]
+tests/integration/test_it_documentos_s3.py ..                            [ 34%]
+tests/steps/test_cu17_iniciar_sesion.py ......                           [ 57%]
+tests/steps/test_estado_backend.py .                                     [ 61%]
+tests/unit/test_auth_service.py ......                                   [ 84%]
+tests/unit/test_security.py ....                                         [100%]
+
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                                   Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------------
+app/core/security.py                      20      0      0      0   100%
+app/dependencies/auth.py                  41      9     10      5    73%   37, 41, 46-47, 51, 65, 87, 93-94
+app/routers/admin.py                      69     14      0      0    80%   60, 81-82, 119-120, 129-130, 139, 148, 161, 170, 183, 194, 204
+app/routers/auth.py                       36      7      4      1    75%   61-62, 82-83, 100-104
+app/routers/center.py                     18      3      0      0    83%   41, 56, 64
+app/routers/donation.py                   21      2      0      0    90%   36-37
+app/routers/emergency.py                  10      1      0      0    90%   30
+app/routers/org.py                        98     37     18      0    53%   86-92, 123, 132-138, 152, 161-164, 175, 185-197, 208-222, 232-245, 323
+app/services/admin_service.py            124     76     30      1    36%   38-39, 77-95, 130, 144-151, 156-163, 172, 189-218, 229-249, 262-269, 279-289, 298-308, 319-338
+app/services/auth_service.py              16      0      6      0   100%
+app/services/center_service.py            63     44     16      0    24%   40-53, 63-65, 70-72, 81-83, 107-114, 128-138, 157-183, 193-211, 228-235
+app/services/distribution_service.py      57     10     14      5    76%   76, 86, 112-126, 143, 150, 157
+app/services/donation_service.py          88     26     34      9    63%   65->60, 67, 112-139, 165, 174-196, 219, 225, 247, 255-256, 268, 284->286
+app/services/org_service.py              166    100     48      7    37%   62, 73, 75, 78, 99, 166, 189, 211, 250-272, 282-285, 299, 310, 326-356, 367-385, 400-436, 452, 469-470, 495-521, 542-582, 594-611
+app/services/reception_service.py         36      5     12      5    79%   67, 112, 121, 127, 135
+----------------------------------------------------------------------------------
+TOTAL                                    863    334    192     33    56%
+======================= 26 passed, 5 warnings in 15.57s ========================
+```
