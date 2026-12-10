@@ -12,6 +12,7 @@ include =
     app/routers/donation.py
     app/routers/emergency.py
     app/routers/admin.py
+    app/services/auth_service.py
     app/services/org_service.py
     app/services/center_service.py
     app/services/donation_service.py
