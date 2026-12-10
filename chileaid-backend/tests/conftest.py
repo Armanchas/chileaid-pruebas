@@ -13,7 +13,7 @@ from app.core.limiter import limiter  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.database import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Base, User, UserRole  # noqa: E402
+from app.models import Base, Organization, TipoCentro, User, UserRole  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +44,22 @@ def crear_usuario(db):
         db.add(usuario)
         db.commit()
         return usuario
+
+    return _crear
+
+
+@pytest.fixture
+def crear_organizacion(db):
+    def _crear(usuario, nombre="Organización de prueba", **datos):
+        organizacion = Organization(
+            user_id=usuario.id,
+            nombre=nombre,
+            tipo_centro=TipoCentro.CENTRO_ACOPIO,
+            **datos,
+        )
+        db.add(organizacion)
+        db.commit()
+        return organizacion
 
     return _crear
 
