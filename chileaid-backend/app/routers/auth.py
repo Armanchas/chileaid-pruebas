@@ -7,7 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.limiter import limiter
-from app.core.security import create_access_token, verify_password
 from app.db.database import get_db
 from app.dependencies.auth import get_current_user
 from app.models import Organization, User, UserRole
@@ -19,6 +18,7 @@ from app.schemas.auth import (
     RegisterResult,
     TokenResponse,
 )
+from app.services.auth_service import CredencialesInvalidas, iniciar_sesion
 from app.services.org_service import register_donor, register_organization
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -37,24 +37,16 @@ def login(
     Limitado a 5 intentos/minuto por IP (§2.3): protege contra fuerza bruta y
     enumeración de emails sin cambiar el mensaje de error genérico.
     """
-    user = db.scalar(select(User).where(User.email == credentials.email))
-    if user is None or not verify_password(credentials.password, user.password_hash):
+    try:
+        token = iniciar_sesion(db, credentials.email, credentials.password)
+    except CredencialesInvalidas:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload: dict = {"sub": str(user.id), "role": user.role.value}
-
-    # Si es organización, incrustar su organization_id para que los endpoints
-    # de org resuelvan el contexto del token sin otra consulta.
-    if user.role == UserRole.ORG:
-        org = db.scalar(select(Organization).where(Organization.user_id == user.id))
-        if org is not None:
-            payload["organization_id"] = str(org.id)
-
-    return TokenResponse(access_token=create_access_token(payload))
+    return TokenResponse(access_token=token)
 
 
 @router.post(

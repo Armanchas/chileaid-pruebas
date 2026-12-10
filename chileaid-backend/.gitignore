@@ -13,3 +13,8 @@ venv/
 
 # Variables de entorno locales
 .env
+
+# Cobertura
+.coverage
+coverage.xml
+htmlcov/

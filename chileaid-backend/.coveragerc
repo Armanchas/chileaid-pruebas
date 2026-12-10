@@ -1,0 +1,22 @@
+[run]
+source = app
+branch = True
+
+[report]
+include =
+    app/core/security.py
+    app/dependencies/auth.py
+    app/routers/auth.py
+    app/routers/org.py
+    app/routers/center.py
+    app/routers/donation.py
+    app/routers/emergency.py
+    app/routers/admin.py
+    app/services/auth_service.py
+    app/services/org_service.py
+    app/services/center_service.py
+    app/services/donation_service.py
+    app/services/reception_service.py
+    app/services/distribution_service.py
+    app/services/admin_service.py
+show_missing = True
