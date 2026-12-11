@@ -274,8 +274,10 @@ def _commit_donation(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"La necesidad {need_id} no está activa",
             )
-        if need.cantidad_comprometida + cantidad > need.cantidad_requerida:
-            disponible = need.cantidad_requerida - need.cantidad_comprometida
+        disponible = calcular_cupo_disponible(
+            need.cantidad_requerida, need.cantidad_comprometida
+        )
+        if cantidad > disponible:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=(
