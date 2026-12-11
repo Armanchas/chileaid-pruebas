@@ -256,6 +256,19 @@ def delete_insumo(db: Session, insumo_id: uuid.UUID) -> CatalogActionResult:
 # ---------------------------------------------------------------------------
 
 
+def parse_emergency_status(estado: str | None) -> EmergencyStatus | None:
+    """Convierte el filtro `estado` en `EmergencyStatus` o lanza 422 si es inválido."""
+    if estado is None:
+        return None
+    try:
+        return EmergencyStatus(estado)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Estado de emergencia inválido (usa 'activa' o 'cerrada')",
+        )
+
+
 def _emergencies_with_centers(db: Session, estado: EmergencyStatus | None):
     """Emergencias (opcionalmente filtradas por estado) con sus centros+needs
     precargados para derivar `cobertura`/`totalCentros` sin N+1."""
