@@ -50,6 +50,11 @@ _MAX_CODE_ATTEMPTS = 10
 _MAX_CONCURRENCY_RETRIES = 50
 
 
+def calcular_cupo_disponible(requerida: int, comprometida: int) -> int:
+    """Cantidad que todavía se puede comprometer contra la meta."""
+    return requerida - comprometida
+
+
 def _generate_code() -> str:
     """`CA-` + 8 hex en mayúsculas, con aleatoriedad criptográfica (`secrets`)."""
     return _CODE_PREFIX + secrets.token_hex(4).upper()
@@ -217,8 +222,8 @@ def create_donation(
             # Un aporte concurrente tocó la necesidad entre el read y el commit;
             # el lock optimista lo detectó. Reintentar sobre el estado fresco.
             db.rollback()
-        except HTTPException:
-            # Validación de negocio (404/422): dejar la sesión limpia y propagar.
+        except Exception:
+            # Tanto los rechazos como los fallos de persistencia liberan el cupo.
             db.rollback()
             raise
 
