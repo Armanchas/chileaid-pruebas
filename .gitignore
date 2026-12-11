@@ -6,3 +6,6 @@
 # endpoints pendientes, fixes y mejoras de UX.
 planning.md
 analisis.md 
+
+# Análisis local de SonarQube
+.scannerwork/
