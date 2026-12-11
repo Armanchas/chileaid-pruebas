@@ -200,17 +200,10 @@ export function useOrgRegisterViewModel() {
   }
 
   /**
-   * Envía la solicitud de verificación de la organización y, con el JWT que
-   * devuelve el alta, sube de inmediato el documento de respaldo (mismo
-   * flujo de presigned URL en dos pasos que usa el perfil, ver
-   * `useOrgDocumentsViewModel`).
-   *
-   * La cuenta se crea igual aunque la subida del documento falle (network
-   * error, S3 caído, etc.): no tiene sentido descartar un email/rut ya
-   * validado por un problema de storage. En ese caso se navega con
-   * `docPending=1` para que el login avise que el documento quedó pendiente
-   * de subir desde el perfil. La org sigue "Pendiente" hasta la aprobación
-   * del admin — el token solo habilita la subida, no cambia ese estado.
+   * Envía la solicitud de verificación sin iniciar sesión (CU-01).
+   * Si se seleccionó un documento y no hay token para subirlo, avisa que
+   * debe adjuntarse desde el perfil. También conserva ese aviso si falla
+   * una subida autorizada por una versión anterior del backend.
    */
   async function submit(): Promise<void> {
     touchAll()
@@ -241,9 +234,9 @@ export function useOrgRegisterViewModel() {
         return
       }
 
-      let docPending = false
       const file = documentFile.value
       const tipo = file ? resolveDocumentTipo(file.name) : null
+      let docPending = Boolean(file && tipo && !result.token)
       if (result.token && file && tipo) {
         try {
           const { presignedPost, objectKey } = await orgDocumentService.getUploadUrl(

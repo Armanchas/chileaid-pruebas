@@ -71,6 +71,13 @@ class OrgRegisterRequest(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
+    @field_validator("rut")
+    @classmethod
+    def _rut_opcional(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        return v
+
     @field_validator("region")
     @classmethod
     def _region_en_catalogo(cls, v: str) -> str:
