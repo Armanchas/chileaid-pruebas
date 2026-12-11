@@ -38,7 +38,6 @@ def _to_dto(doc: OrganizationDocument) -> OrgDocumentDTO:
 def get_upload_url(
     org_id: uuid.UUID,
     nombre_archivo: str,
-    tipo: str,
 ) -> DocumentUploadURLResponse:
     """Genera una URL firmada de subida directa a S3 para el navegador."""
     object_key = f"orgs/{org_id}/{uuid.uuid4()}_{nombre_archivo}"

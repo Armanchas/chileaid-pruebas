@@ -72,7 +72,7 @@ def require_role(*roles: UserRole):
 
 
 def get_current_organization_id(
-    current_user: User = Depends(require_role(UserRole.ORG)),
+    _current_user: User = Depends(require_role(UserRole.ORG)),
     token: str = Depends(oauth2_scheme),
 ) -> uuid.UUID:
     """Resuelve el `organization_id` de la org autenticada desde el JWT.
