@@ -73,14 +73,12 @@ def register_org(
     """Registra una organización receptora (CU-01).
 
     Crea la cuenta-representante (role=org) y la organización en estado
-    PENDIENTE. 201 en éxito, con un JWT (igual al de /auth/login) para que el
-    frontend suba el documento de respaldo en el mismo flujo de registro; la
-    org sigue Pendiente de aprobación del admin pese a recibir token. 409 si
-    el email ya está registrado; 422 por validación (campos vacíos, región
-    fuera de catálogo, passwords que no coinciden).
+    PENDIENTE. 201 en éxito sin iniciar sesión. 409 si el email ya está
+    registrado; 422 por validación (campos vacíos, región fuera de catálogo,
+    passwords que no coinciden).
     """
-    access_token = register_organization(db, payload)
-    return RegisterResult(success=True, token=access_token)
+    register_organization(db, payload)
+    return RegisterResult(success=True)
 
 
 @router.get("/me", response_model=MeDTO)
