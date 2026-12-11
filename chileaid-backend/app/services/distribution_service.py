@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import (
+    CenterStatus,
     DistributionLot,
     Insumo,
     LotSalida,
@@ -143,6 +144,12 @@ def create_lot(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La organización aún no tiene un centro registrado",
+        )
+
+    if center.estado == CenterStatus.CERRADO:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El centro está cerrado",
         )
 
     permitidas = _SALIDAS_POR_TIPO[center.organization.tipo_centro]
