@@ -289,15 +289,7 @@ def list_emergencies(db: Session, estado: str | None = None) -> list[EmergencyDT
     incluye todas. `estado` filtra opcionalmente (`activa`/`cerrada`); un valor
     inválido → 422.
     """
-    estado_enum: EmergencyStatus | None = None
-    if estado is not None:
-        try:
-            estado_enum = EmergencyStatus(estado)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Estado de emergencia inválido (usa 'activa' o 'cerrada')",
-            )
+    estado_enum = parse_emergency_status(estado)
     emergencias = _emergencies_with_centers(db, estado_enum)
     return [build_emergency_dto(e) for e in emergencias]
 
