@@ -178,7 +178,7 @@ def test_tc_cu07_03_segunda_confirmacion_409_y_no_se_suma_dos_veces(
 def test_tc_cu07_extra_no_confirmar_donacion_cancelada(
     db, client, crear_usuario, crear_organizacion, autenticar
 ):
-    """Caso faltante (rojo): una donación cancelada no debe poder confirmarse."""
+    """Caso faltante : una donación cancelada no debe poder confirmarse."""
     usuario_org, _org, centro = _crear_org_con_centro(
         db, crear_usuario, crear_organizacion, "tc07cancel"
     )
@@ -217,3 +217,26 @@ def test_tc_cu07_extra_no_confirmar_donacion_cancelada(
     assert donacion_db.estado == DonationStatus.CANCELADA
     assert donacion_db.confirmado_at is None
     assert need_db.cantidad_recibida == 0
+
+
+def test_tc_cu07_listar_recepciones_pendientes(
+    db, client, crear_usuario, crear_organizacion, autenticar
+):
+    """Cobertura CU-07: lista las donaciones pendientes del centro de la org."""
+    usuario_org, _org, centro = _crear_org_con_centro(
+        db, crear_usuario, crear_organizacion, "tc07pending"
+    )
+    donante = crear_usuario("donante-pending@test.cl", password="clave-1234", role=UserRole.DONOR)
+    insumo = _crear_insumo(db, nombre="Agua pendiente")
+    need = _crear_need(db, centro.id, insumo.id, requerida=10, comprometida=2, recibida=0)
+    _crear_donacion_pendiente(db, donante.id, need, cantidad=2, codigo="CA-PEND-0001")
+
+    headers = autenticar(usuario_org.email, "clave-1234")
+    respuesta = client.get("/org/receptions/pending", headers=headers)
+
+    assert respuesta.status_code == 200
+    body = respuesta.json()
+    assert len(body) == 1
+    assert body[0]["codigoSeguimiento"] == "CA-PEND-0001"
+    assert body[0]["items"][0]["insumoNombre"] == "Agua pendiente"
+    assert body[0]["items"][0]["cantidad"] == 2
