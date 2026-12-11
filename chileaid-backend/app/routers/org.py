@@ -287,7 +287,7 @@ def request_upload_url(
     organization_id: uuid.UUID = Depends(get_current_organization_id),
 ) -> DocumentUploadURLResponse:
     """Devuelve una URL presignada de subida directa a S3 (RF-03, CU-01)."""
-    return svc_get_upload_url(organization_id, payload.nombre_archivo, payload.tipo)
+    return svc_get_upload_url(organization_id, payload.nombre_archivo)
 
 
 @router.post("/documents", response_model=OrgDocumentDTO, status_code=status.HTTP_201_CREATED)
