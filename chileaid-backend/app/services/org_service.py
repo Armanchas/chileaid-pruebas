@@ -381,19 +381,7 @@ def update_need(db: Session, need: Need, data: NeedUpdateDTO) -> NeedDTO:
     - La nueva meta no puede quedar por debajo de lo ya comprometido → 422
       (rompería el invariante de no-sobrestock, `ck_need_no_sobrestock`).
     """
-    if need.estado in (NeedStatus.COMPLETADA, NeedStatus.CERRADA):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="No se puede editar una necesidad completada o cerrada",
-        )
-    if data.cantidad_requerida < need.cantidad_comprometida:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                "La cantidad requerida no puede ser menor a lo ya comprometido "
-                f"({need.cantidad_comprometida})"
-            ),
-        )
+    validate_need_update(need, data.cantidad_requerida)
 
     need.cantidad_requerida = data.cantidad_requerida
     need.urgencia = Urgencia(data.urgencia)
