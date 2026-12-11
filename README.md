@@ -284,22 +284,54 @@ La primera vez tarda un par de minutos. Cuando `http://localhost:9100` responda,
 1. *Projects → Create project → Manually*: project key `chileaid`, rama principal `main`.
 2. Elige *Locally* y genera un token (queda con formato `sqp_...`). Guárdalo en una variable de entorno; no lo subas al repositorio.
 
-**3. Configuración del análisis**
+**3. Crear el Quality Gate `ChileAid`**
 
-[sonar-project.properties](sonar-project.properties), en la raíz, define `sonar.sources` (`chileaid-backend/app`, `chileaid-backend/seed.py` y `chileaid-frontend/app`) y excluye `node_modules`, `.nuxt`, `.output`, `__pycache__`, virtualenvs, migraciones de Alembic y archivos generados. Si se generan reportes de cobertura, se agregan `sonar.python.coverage.reportPaths` (`coverage.xml`) y `sonar.javascript.lcov.reportPaths` (lcov).
+Usa los umbrales del Avance 02 en lugar de los de *Sonar way* (que exige 80 % de cobertura):
 
-**4. Ejecutar el scanner**
+1. *Quality Gates → Create*, nombre `ChileAid`. Se crea con las condiciones de *Clean as You Code*.
+2. Cambia *Coverage on New Code* a **70 %**. Las demás quedan así: *Duplicated Lines (%) on New Code* > 3 %, ratings de *Reliability*, *Security* y *Maintainability* en A, y *Security Hotspots Reviewed* 100 %.
+3. En la pestaña *Projects* del gate, selecciona `chileaid`.
+
+**4. Configuración del análisis**
+
+[sonar-project.properties](sonar-project.properties), en la raíz, define:
+
+- `sonar.sources` (`chileaid-backend/app`, `chileaid-backend/seed.py` y `chileaid-frontend/app`) y `sonar.tests` (`chileaid-backend/tests`), y excluye `node_modules`, `.nuxt`, `.output`, `__pycache__`, virtualenvs, migraciones de Alembic y archivos generados.
+- `sonar.python.coverage.reportPaths=chileaid-backend/coverage.xml`, el reporte de pytest-cov.
+- `sonar.coverage.exclusions`: la cobertura se mide solo sobre los 15 módulos de los 8 casos de uso del Avance 02, los mismos que lista `chileaid-backend/.coveragerc`. El frontend y el resto del backend se siguen analizando (bugs, code smells, hotspots), pero no cuentan para la cobertura. Si se agrega un módulo a `.coveragerc`, hay que quitarlo de esta lista.
+- `sonar.typescript.tsconfigPaths=chileaid-frontend/tsconfig.sonar.json`. El `tsconfig.json` de Nuxt 4 solo referencia archivos generados en `.nuxt/` y usa opciones de TypeScript 5 que el analizador de SonarQube 9.9 no reconoce; sin este archivo, Sonar no analiza ningún `.ts` ni `.vue`.
+
+**5. Generar el reporte de cobertura**
+
+Desde `chileaid-backend/`, con el entorno virtual activo:
+
+```bash
+pytest --cov --cov-report=xml
+sed -i 's|<source>app</source>|<source>chileaid-backend/app</source>|' coverage.xml
+```
+
+El `sed` es necesario porque Sonar resuelve las rutas del reporte desde la raíz del repositorio. `coverage.xml` no se versiona.
+
+**6. Ejecutar el scanner**
+
+Desde la raíz del repositorio:
 
 ```bash
 export SONAR_TOKEN=<tu token sqp_...>
-docker run --rm --network host \
+docker run --rm --network host --user "$(id -u):$(id -g)" \
   -e SONAR_HOST_URL=http://localhost:9100 \
   -e SONAR_TOKEN="$SONAR_TOKEN" \
+  -e SONAR_USER_HOME=/usr/src/.scannerwork/cache \
   -v "$(pwd):/usr/src" \
   sonarsource/sonar-scanner-cli
 ```
 
-Los resultados quedan en `http://localhost:9100/dashboard?id=chileaid`. El scanner crea la carpeta local `.scannerwork/`, que no hay que versionar.
+Los resultados quedan en `http://localhost:9100/dashboard?id=chileaid`. El scanner crea la carpeta local `.scannerwork/`, que está en `.gitignore`. `--user` y `SONAR_USER_HOME` evitan que esa carpeta quede con dueño `root`.
+
+**Problemas conocidos**
+
+- *El análisis termina en `FAILED: Unrecoverable indexation failures`*: el disco está sobre el 95 % y el Elasticsearch interno de SonarQube bloquea la escritura. Libera espacio (bajo 90 %) y ejecuta `docker restart sonarqube`.
+- *El log muestra `Failed to parse tsconfig` y el frontend sale con 0 líneas*: falta `sonar.typescript.tsconfigPaths` (ver paso 4).
 
 **Variable `SEED_DEFAULT_PASSWORD`**
 
