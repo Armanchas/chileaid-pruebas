@@ -329,6 +329,7 @@ def create_lot(
     organization_id: uuid.UUID = Depends(get_current_organization_id),
     db: Session = Depends(get_db),
 ) -> DistributionLotDTO:
-    """Registra una salida de stock. 404 sin centro / insumo inexistente; 422 si el
-    tipo de salida no corresponde al centro o la cantidad supera el disponible."""
+    """Registra una salida de stock. 404 sin centro / insumo inexistente; 409 si el
+    centro está cerrado; 422 si el tipo de salida no corresponde al centro o la
+    cantidad supera el disponible."""
     return svc_create_lot(db, organization_id, payload)
