@@ -356,6 +356,23 @@ def create_need(
     return build_need_dto(need)
 
 
+def validate_need_update(need: Need, cantidad_requerida: int) -> None:
+    """Valida que la necesidad sea editable y que la nueva meta no baje de lo comprometido."""
+    if need.estado in (NeedStatus.COMPLETADA, NeedStatus.CERRADA):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se puede editar una necesidad completada o cerrada",
+        )
+    if cantidad_requerida < need.cantidad_comprometida:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "La cantidad requerida no puede ser menor a lo ya comprometido "
+                f"({need.cantidad_comprometida})"
+            ),
+        )
+
+
 def update_need(db: Session, need: Need, data: NeedUpdateDTO) -> NeedDTO:
     """Actualiza cantidad requerida y urgencia de una necesidad (el insumo no cambia).
 
