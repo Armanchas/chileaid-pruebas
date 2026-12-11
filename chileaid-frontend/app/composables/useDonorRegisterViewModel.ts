@@ -9,7 +9,7 @@ import {
 type DonorField = 'nombre' | 'apellido' | 'email' | 'password' | 'confirmPassword'
 
 /** Validación mínima de formato de correo, suficiente para el mock. */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
 
 /**
  * VIEW-MODEL — Puente reactivo entre la vista de registro de donante y el

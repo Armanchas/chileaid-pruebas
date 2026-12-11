@@ -13,7 +13,7 @@ import { REGIONES_CHILE } from '~/services/donorDashboardService'
 const MIN_PASSWORD = 6
 
 /** Validación mínima de formato de correo, suficiente para el formulario. */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
 
 /**
  * Estado editable del formulario de registro de organización (CU-01).
