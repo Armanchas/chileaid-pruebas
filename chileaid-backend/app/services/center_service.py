@@ -190,20 +190,14 @@ def list_centers(
         .unique()
         .all()
     )
-    dtos = [build_center_dto(c) for c in centers]
-
-    if region:
-        dtos = [d for d in dtos if d.region == region]
-    if tipo:
-        dtos = [d for d in dtos if d.tipo_centro == tipo]
-    if emergencia_id:
-        dtos = [d for d in dtos if d.emergencia_id == emergencia_id]
-    if estado:
-        dtos = [d for d in dtos if d.estado == estado]
-
-    if orden == "cobertura_asc":
-        dtos.sort(key=lambda d: d.cobertura)
-    return dtos
+    return filter_centers(
+        [build_center_dto(c) for c in centers],
+        region=region,
+        tipo=tipo,
+        estado=estado,
+        emergencia_id=emergencia_id,
+        orden=orden,
+    )
 
 
 def get_center_detail(db: Session, center_id: uuid.UUID) -> CenterDetailDTO:
