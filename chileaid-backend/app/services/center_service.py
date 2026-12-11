@@ -138,6 +138,29 @@ def list_active_emergencies(db: Session) -> list[EmergencyDTO]:
     return [build_emergency_dto(e) for e in emergencies]
 
 
+def filter_centers(
+    centros: list[CenterDTO],
+    *,
+    region: str | None = None,
+    tipo: str | None = None,
+    estado: str | None = None,
+    emergencia_id: str | None = None,
+    orden: str | None = None,
+) -> list[CenterDTO]:
+    """Aplica los filtros opcionales en AND y, si se pide, ordena por cobertura ascendente."""
+    if region:
+        centros = [c for c in centros if c.region == region]
+    if tipo:
+        centros = [c for c in centros if c.tipo_centro == tipo]
+    if emergencia_id:
+        centros = [c for c in centros if c.emergencia_id == emergencia_id]
+    if estado:
+        centros = [c for c in centros if c.estado == estado]
+    if orden == "cobertura_asc":
+        centros = sorted(centros, key=lambda c: c.cobertura)
+    return centros
+
+
 def list_centers(
     db: Session,
     *,
@@ -167,20 +190,14 @@ def list_centers(
         .unique()
         .all()
     )
-    dtos = [build_center_dto(c) for c in centers]
-
-    if region:
-        dtos = [d for d in dtos if d.region == region]
-    if tipo:
-        dtos = [d for d in dtos if d.tipo_centro == tipo]
-    if emergencia_id:
-        dtos = [d for d in dtos if d.emergencia_id == emergencia_id]
-    if estado:
-        dtos = [d for d in dtos if d.estado == estado]
-
-    if orden == "cobertura_asc":
-        dtos.sort(key=lambda d: d.cobertura)
-    return dtos
+    return filter_centers(
+        [build_center_dto(c) for c in centers],
+        region=region,
+        tipo=tipo,
+        estado=estado,
+        emergencia_id=emergencia_id,
+        orden=orden,
+    )
 
 
 def get_center_detail(db: Session, center_id: uuid.UUID) -> CenterDetailDTO:
