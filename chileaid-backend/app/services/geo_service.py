@@ -27,7 +27,7 @@ REGIONES_CHILE: tuple[str, ...] = (
     "Los Ríos",
     "Los Lagos",
     "Aysén",
-    "Magallanes",
+    "Magallanes y de la Antártica Chilena",
 )
 
 

@@ -29,5 +29,5 @@ export const REGIONES_CHILE: string[] = [
   'Los Ríos',
   'Los Lagos',
   'Aysén',
-  'Magallanes'
+  'Magallanes y de la Antártica Chilena'
 ]

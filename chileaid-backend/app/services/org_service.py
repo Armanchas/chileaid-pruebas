@@ -526,18 +526,14 @@ def update_org_profile(
 # ----------------------------------------------------------------------------
 
 
-def register_organization(db: Session, data: OrgRegisterRequest) -> str:
+def register_organization(db: Session, data: OrgRegisterRequest) -> None:
     """Alta de una organización receptora y su cuenta-representante (CU-01).
 
     Crea, en una sola transacción, el `User` (role=ORG, password hasheada) y la
     `Organization` (estado PENDIENTE). 409 si el email ya está registrado en
-    `users`. Emite un JWT igual al de `/auth/login` (mismos claims: `sub`,
-    `role`, `organization_id`) para que el frontend pueda subir el documento de
-    respaldo inmediatamente después del alta sin pedir credenciales de nuevo;
-    la org sigue Pendiente hasta la aprobación del admin (CU-02) — el token no
-    cambia ese estado, solo autoriza las llamadas a `/org/documents/*` durante
-    el propio registro. Si el commit falla (p. ej. RUT duplicado), se revierte
-    todo para no dejar un User huérfano.
+    `users`. No emite sesión: los documentos se adjuntan posteriormente desde
+    el perfil (CU-14). Si falla cualquier paso de persistencia (p. ej. RUT
+    duplicado), se revierte todo para no dejar un User huérfano.
     """
     existing = db.scalar(select(User).where(User.email == data.email))
     if existing is not None:
@@ -551,37 +547,32 @@ def register_organization(db: Session, data: OrgRegisterRequest) -> str:
         password_hash=hash_password(data.password),
         role=UserRole.ORG,
     )
-    db.add(user)
-    db.flush()  # asigna user.id sin cerrar la transacción
-
-    org = Organization(
-        user_id=user.id,
-        nombre=data.nombre,
-        rut=data.rut,
-        tipo_centro=data.tipo_centro,
-        direccion=data.direccion,
-        region=data.region,
-        contacto_nombre=data.contacto_nombre,
-        telefono=data.telefono,
-        estado=OrganizationStatus.PENDIENTE,
-    )
-    db.add(org)
-    db.flush()  # asigna org.id para el evento de actividad
-    record_activity(
-        db,
-        ActivityType.ORG_REGISTRADA,
-        f"{data.nombre} solicitó registro",
-        organization_id=org.id,
-    )
     try:
+        db.add(user)
+        db.flush()  # asigna user.id sin cerrar la transacción
+        org = Organization(
+            user_id=user.id,
+            nombre=data.nombre,
+            rut=data.rut,
+            tipo_centro=data.tipo_centro,
+            direccion=data.direccion,
+            region=data.region,
+            contacto_nombre=data.contacto_nombre,
+            telefono=data.telefono,
+            estado=OrganizationStatus.PENDIENTE,
+        )
+        db.add(org)
+        db.flush()  # asigna org.id para el evento de actividad
+        record_activity(
+            db,
+            ActivityType.ORG_REGISTRADA,
+            f"{data.nombre} solicitó registro",
+            organization_id=org.id,
+        )
         db.commit()
     except Exception:
         db.rollback()
         raise
-
-    return create_access_token(
-        {"sub": str(user.id), "role": user.role.value, "organization_id": str(org.id)}
-    )
 
 
 def register_donor(db: Session, data: RegisterDonorRequest) -> str:
