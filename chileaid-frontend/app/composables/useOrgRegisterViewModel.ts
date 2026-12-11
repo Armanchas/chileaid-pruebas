@@ -133,48 +133,39 @@ export function useOrgRegisterViewModel() {
 
   // --- Errores por campo en tiempo real (solo si el campo fue tocado) ---
 
-  const errors = computed<OrgRegisterErrors>(() => ({
-    nombre:
-      touched.nombre && !isNombreValid.value
-        ? 'Ingresa el nombre de la organización.'
-        : null,
-    tipoCentro:
-      touched.tipoCentro && !isTipoCentroValid.value
-        ? 'Indica qué función cumple.'
-        : null,
-    region:
-      touched.region && !isRegionValid.value ? 'Selecciona una región.' : null,
-    direccion:
-      touched.direccion && !isDireccionValid.value
-        ? 'Ingresa la dirección.'
-        : null,
-    contactoNombre:
-      touched.contactoNombre && !isContactoNombreValid.value
-        ? 'Ingresa el nombre de contacto.'
-        : null,
-    email:
-      touched.email && !isEmailValid.value
-        ? 'Ingresa un correo válido.'
-        : null,
-    telefono:
-      touched.telefono && !isTelefonoValid.value
-        ? 'Ingresa un teléfono de contacto.'
-        : null,
-    password:
-      touched.password && !isPasswordValid.value
-        ? `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres.`
-        : null,
-    confirmPassword:
-      touched.confirmPassword && !isConfirmPasswordValid.value
-        ? 'Las contraseñas no coinciden.'
-        : null,
-    document:
-      touched.document && !isDocumentValid.value
-        ? documentFile.value
-          ? 'Solo se aceptan archivos PDF o JPG.'
-          : 'Adjunta tu documento de respaldo (PDF o JPG).'
-        : null
-  }))
+  function errorIf(field: string, valid: boolean, message: string): string | null {
+    return touched[field] && !valid ? message : null
+  }
+
+  const errors = computed<OrgRegisterErrors>(() => {
+    const documentMessage = documentFile.value
+      ? 'Solo se aceptan archivos PDF o JPG.'
+      : 'Adjunta tu documento de respaldo (PDF o JPG).'
+    return {
+      nombre: errorIf('nombre', isNombreValid.value, 'Ingresa el nombre de la organización.'),
+      tipoCentro: errorIf('tipoCentro', isTipoCentroValid.value, 'Indica qué función cumple.'),
+      region: errorIf('region', isRegionValid.value, 'Selecciona una región.'),
+      direccion: errorIf('direccion', isDireccionValid.value, 'Ingresa la dirección.'),
+      contactoNombre: errorIf(
+        'contactoNombre',
+        isContactoNombreValid.value,
+        'Ingresa el nombre de contacto.'
+      ),
+      email: errorIf('email', isEmailValid.value, 'Ingresa un correo válido.'),
+      telefono: errorIf('telefono', isTelefonoValid.value, 'Ingresa un teléfono de contacto.'),
+      password: errorIf(
+        'password',
+        isPasswordValid.value,
+        `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres.`
+      ),
+      confirmPassword: errorIf(
+        'confirmPassword',
+        isConfirmPasswordValid.value,
+        'Las contraseñas no coinciden.'
+      ),
+      document: errorIf('document', isDocumentValid.value, documentMessage)
+    }
+  })
 
   /** Marca un campo como tocado para activar su validación en tiempo real. */
   function onFieldTouch(field: string): void {
