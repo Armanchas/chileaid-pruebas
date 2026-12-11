@@ -123,11 +123,13 @@ def confirm_reception(
             detail="La donación no pertenece a tu centro",
         )
 
-    if donation.estado == DonationStatus.RECIBIDO:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="La donación ya fue confirmada como recibida",
-        )
+    if donation.estado != DonationStatus.PENDIENTE:
+        if donation.estado == DonationStatus.RECIBIDO:
+            detail = "La donación ya fue confirmada como recibida"
+        else:
+            # Cubre canceladas (y cualquier otro estado no confirmable futuro).
+            detail = "La donación está cancelada y no puede confirmarse"
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
     for item in donation.items:
         # Los ítems cancelados (donante o cierre de need) no se reciben.
