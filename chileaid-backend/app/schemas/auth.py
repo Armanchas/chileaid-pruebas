@@ -74,9 +74,7 @@ class OrgRegisterRequest(BaseModel):
     @field_validator("rut")
     @classmethod
     def _rut_opcional(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        if not v.strip():
+        if v is None or not v.strip():
             return None
         return v
 
