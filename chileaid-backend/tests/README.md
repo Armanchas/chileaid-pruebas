@@ -53,6 +53,13 @@ Para medir solo con pruebas unitarias:
 pytest -m unit --ignore=tests/unit/test_cu03_router_necesidades.py --cov --cov-report=term-missing
 ```
 
+## Ejecución automática
+
+`.github/workflows/pruebas.yml` corre estos mismos comandos en cada Pull Request
+hacia `develop` o `main`, y en cada push a `develop`: primero las unitarias con
+cobertura y después la suite completa (unitarias, API, integración y BDD). Deja
+el `coverage.xml` como artefacto de la ejecución.
+
 ## Gherkin en español
 
 La primera línea de cada `.feature` debe ser `# language: es`. Palabras clave
