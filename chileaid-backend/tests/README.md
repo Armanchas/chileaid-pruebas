@@ -42,8 +42,16 @@ desactivado.
 
 ## Cobertura
 
-`.coveragerc` mide solo los módulos de los casos de uso implementados. Al
-sumar un caso de uso, agregar sus archivos en `[report] include`.
+`.coveragerc` mide los routers, services, dependencies y `core/security.py`,
+es decir, los módulos de los 20 casos de uso. Modelos, esquemas, configuración
+y conexión a la base quedan fuera porque solo declaran datos. Si se agrega un
+módulo nuevo, sumarlo en `[report] include`.
+
+Para medir solo con pruebas unitarias:
+
+```bash
+pytest -m unit --ignore=tests/unit/test_cu03_router_necesidades.py --cov --cov-report=term-missing
+```
 
 ## Gherkin en español
 
