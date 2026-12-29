@@ -7,17 +7,29 @@ relative_files = True
 include =
     app/core/security.py
     app/dependencies/auth.py
-    app/routers/auth.py
-    app/routers/org.py
-    app/routers/center.py
-    app/routers/donation.py
-    app/routers/emergency.py
     app/routers/admin.py
-    app/services/auth_service.py
-    app/services/org_service.py
-    app/services/center_service.py
-    app/services/donation_service.py
-    app/services/reception_service.py
-    app/services/distribution_service.py
+    app/routers/auth.py
+    app/routers/center.py
+    app/routers/content.py
+    app/routers/donation.py
+    app/routers/donor.py
+    app/routers/emergency.py
+    app/routers/geocode.py
+    app/routers/org.py
+    app/routers/stats.py
+    app/services/activity_service.py
     app/services/admin_service.py
+    app/services/auth_service.py
+    app/services/center_service.py
+    app/services/content_service.py
+    app/services/distribution_service.py
+    app/services/document_service.py
+    app/services/donation_service.py
+    app/services/donor_service.py
+    app/services/geo_service.py
+    app/services/geocoding_service.py
+    app/services/org_service.py
+    app/services/reception_service.py
+    app/services/stats_service.py
+    app/services/storage_service.py
 show_missing = True

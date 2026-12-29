@@ -298,7 +298,7 @@ Usa los umbrales del Avance 02 en lugar de los de *Sonar way* (que exige 80 % de
 
 - `sonar.sources` (`chileaid-backend/app`, `chileaid-backend/seed.py` y `chileaid-frontend/app`) y `sonar.tests` (`chileaid-backend/tests`), y excluye `node_modules`, `.nuxt`, `.output`, `__pycache__`, virtualenvs, migraciones de Alembic y archivos generados.
 - `sonar.python.coverage.reportPaths=chileaid-backend/coverage.xml`, el reporte de pytest-cov.
-- `sonar.coverage.exclusions`: la cobertura se mide solo sobre los 15 módulos de los 8 casos de uso del Avance 02, los mismos que lista `chileaid-backend/.coveragerc`. El frontend y el resto del backend se siguen analizando (bugs, code smells, hotspots), pero no cuentan para la cobertura. Si se agrega un módulo a `.coveragerc`, hay que quitarlo de esta lista.
+- `sonar.coverage.exclusions`: la cobertura del backend se mide sobre los routers, services, dependencies y `core/security.py` (los 20 casos de uso), los mismos que lista `chileaid-backend/.coveragerc`. El frontend, los modelos, los esquemas y la configuración se siguen analizando (bugs, code smells, hotspots), pero no cuentan para la cobertura. Si se agrega un módulo a `.coveragerc`, hay que quitarlo de esta lista.
 - `sonar.typescript.tsconfigPaths=chileaid-frontend/tsconfig.sonar.json`. El `tsconfig.json` de Nuxt 4 solo referencia archivos generados en `.nuxt/` y usa opciones de TypeScript 5 que el analizador de SonarQube 9.9 no reconoce; sin este archivo, Sonar no analiza ningún `.ts` ni `.vue`.
 
 **5. Generar el reporte de cobertura**
