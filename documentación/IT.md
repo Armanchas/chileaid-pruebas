@@ -1,6 +1,6 @@
 # Pruebas de Integración — ChileAid
 
-Documento de diseño, estrategia y evidencia de las pruebas de integración a nivel de servicio y módulo del backend de **ChileAid** (asignatura *ICC735 - Pruebas de software*, actividad *08 - Pruebas de integración*).
+Documento de diseño, estrategia y evidencia de las pruebas de integración a nivel de servicio y módulo del backend de **ChileAid** (asignatura *ICC735 - Pruebas de software*, actividades *08 - Pruebas de integración* y *Avance 03*).
 
 > **Alcance**: Todas las pruebas operan sin interfaz gráfica ni webdrivers; las entradas se realizan directamente contra los controladores REST de FastAPI (`TestClient`) y los servicios de aplicación, verificando colaboración entre módulos, persistencia en base de datos y efectos laterales.
 
@@ -38,6 +38,35 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 2. **Integración 2**: Respaldo documental de organizaciones (`routers/org.py` → `document_service` ↔ `storage_service` ↔ `OrganizationDocument`).
 3. **Integración 3**: Moderación administrativa y auditoría (`routers/admin.py` → `admin_service` ↔ `activity_service` ↔ `Organization` + `ActivityLog`).
 4. **Integración 4**: Ciclo completo de aporte, recepción y stock (`routers/donation.py` + `routers/org.py` → `donation_service` ↔ `reception_service` ↔ `distribution_service` ↔ `Need` + `Donation` + `DistributionLot`).
+5. **Integración 5**: Registro institucional/donante y perfiles (`routers/auth.py` + `routers/org.py` + `routers/donor.py` → `org_service` + `donor_service` + `activity_service`).
+6. **Integración 6**: Vínculo centro↔emergencia, necesidades y consulta pública/mapa (`routers/org.py` + `routers/center.py` → `org_service` ↔ `center_service` + cascada de cierre).
+7. **Integración 7**: Seguimiento paginado y cancelación de aporte con reapertura de necesidad (`routers/donation.py` → `donation_service` ↔ `reception_service` + `center_service`).
+8. **Integración 8**: Catálogo maestro de insumos, métricas agregadas y ciclo de emergencias (`routers/admin.py` + `routers/stats.py` + `routers/emergency.py` → `admin_service` + `stats_service` + `org_service`).
+
+### Matriz de trazabilidad (`CU-01` a `CU-20` → Pruebas de Integración)
+
+| Caso de Uso | Descripción | Pruebas de Integración |
+|---|---|---|
+| `CU-01` | Registrar organización receptora | `IT-9`, `IT-10` |
+| `CU-02` | Validar organización receptora | `IT-5`, `IT-6` |
+| `CU-03` | Gestionar lista de necesidades | `IT-11`, `IT-12` |
+| `CU-04` | Consultar necesidades | `IT-11`, `IT-12` |
+| `CU-05` | Comprometer aporte | `IT-7`, `IT-8`, `IT-13` |
+| `CU-06` | Hacer seguimiento de aporte | `IT-13`, `IT-14` |
+| `CU-07` | Confirmar recepción de aporte | `IT-7`, `IT-8` |
+| `CU-08` | Gestionar inventario | `IT-7`, `IT-8` |
+| `CU-09` | Gestionar cuenta de usuario | `IT-9`, `IT-10` |
+| `CU-10` | Localizar centros de acopio cercanos | `IT-1`, `IT-2`, `IT-11` |
+| `CU-11` | Visualizar información en el mapa | `IT-11`, `IT-12` |
+| `CU-12` | Gestionar catálogo global de insumos | `IT-15`, `IT-16` |
+| `CU-13` | Visualizar métricas globales de la plataforma | `IT-15`, `IT-16` |
+| `CU-14` | Gestionar perfil e información institucional | `IT-3`, `IT-4`, `IT-9`, `IT-10` |
+| `CU-15` | Registrar lotes de distribución y despachos | `IT-7`, `IT-8`, `IT-15` |
+| `CU-16` | Registrar donante particular | `IT-9`, `IT-10` |
+| `CU-17` | Iniciar sesión | `test_base_fixtures`, `IT-9` |
+| `CU-18` | Cancelar aporte | `IT-13`, `IT-14` |
+| `CU-19` | Gestionar emergencias | `IT-15`, `IT-16` |
+| `CU-20` | Vincular centro a emergencia | `IT-1`, `IT-2`, `IT-11` |
 
 ---
 
@@ -191,6 +220,122 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 
 ---
 
+### Integración 5: Registro de organizaciones/donantes y perfiles (`routers/auth.py` + `org_service` + `donor_service` + `activity_service`)
+
+#### `IT-9` – Registro completo de organización y donante más consulta/edición de perfiles
+- **Integración**: `routers/auth.py` + `routers/org.py` + `routers/donor.py` → `org_service` + `donor_service` + `activity_service` ↔ BD (`users`, `organizations`, `activity_log`)
+- **Precondiciones/Fixture**: Base de datos limpia sin usuarios previos.
+- **Entrada**:
+  1. `POST /auth/register/org` con datos válidos (`region: "Biobío"`, `tipoCentro: "centro_acopio"`, `rut: "76.123.456-7"`).
+  2. `POST /auth/login` + `GET /org/profile` + `PUT /org/profile` (cambio de contacto, email y región a `"Valparaíso"`).
+  3. `POST /auth/register/donor` + `GET /auth/me` + `GET/PUT /me/donor`.
+- **Pasos**:
+  1. Registrar organización y verificar `User`, `Organization` y `ActivityLog` en BD.
+  2. Iniciar sesión como organización y editar su perfil.
+  3. Registrar donante, validar token en `/auth/me` y actualizar su perfil en `/me/donor`.
+- **Resultados esperados**:
+  - `POST /auth/register/org`: HTTP `201` (`{"success": true, "token": null}`), `Organization.estado == "pendiente"` y evento `ORG_REGISTRADA` en `activity_log`.
+  - `PUT /org/profile`: HTTP `200`, actualiza `organizations.region` y `users.email` en BD.
+  - `POST /auth/register/donor`: HTTP `201` con `access_token` (`role == "donor"` en `/auth/me`); `PUT /me/donor` persiste los nuevos datos en `users`.
+
+#### `IT-10` – Rechazo de email duplicado (409) en registros y edición de perfiles sin alterar BD
+- **Integración**: `routers/auth.py` + `routers/org.py` + `routers/donor.py` → `org_service` + `donor_service` ↔ BD (`users`, `organizations`, `activity_log`)
+- **Precondiciones/Fixture**: Una organización (`ocupado-org@prueba.cl`) y un donante (`ocupado-donor@prueba.cl`) ya registrados.
+- **Entrada**:
+  1. `POST /auth/register/org` con `email: "ocupado-org@prueba.cl"`.
+  2. `POST /auth/register/donor` con `email: "ocupado-org@prueba.cl"`.
+  3. `PUT /me/donor` y `PUT /org/profile` intentando tomar el email del otro usuario.
+- **Pasos**:
+  1. Ejecutar las cuatro peticiones conflictivas.
+  2. Verificar conteos y valores originales en `users`, `organizations` y `activity_log`.
+- **Resultados esperados**:
+  - Las cuatro peticiones responden HTTP `409`.
+  - En BD no se crean usuarios/organizaciones nuevas, `activity_log` permanece en `0` filas y los nombres/contactos previos no mutan.
+
+---
+
+### Integración 6: Necesidades, consulta pública/mapa y vínculo con emergencia (`org_service` ↔ `center_service` ↔ BD)
+
+#### `IT-11` – Vínculo centro↔emergencia, gestión de necesidades y consulta filtrada del mapa
+- **Integración**: `routers/org.py` + `routers/center.py` → `org_service` ↔ `center_service` ↔ BD (`centers`, `needs`, `emergencies`, `insumos`)
+- **Precondiciones/Fixture**: Organización con `Center` georreferenciado (`-36.7249, -73.1168`, región `"Biobío"`), una `Emergency` activa y dos insumos (`"Agua purificada"`, `"Frazada polar"`).
+- **Entrada**: `PUT /org/center` (con `emergencyId`), `POST /org/needs`, `PUT /org/needs/{id}`, `GET /centers?region=Biobío&emergenciaId=...&orden=cobertura_asc`, `GET /centers/{id}`, `GET /centers/{id}/needs`, `PATCH /org/needs/{id}/cerrar`.
+- **Pasos**:
+  1. Vincular el centro a la emergencia activa (`PUT /org/center`).
+  2. Crear dos necesidades y editar la segunda (`PUT /org/needs/{id}`).
+  3. Consultar listado filtrado, detalle y necesidades activas del centro; luego cerrar manualmente una necesidad y volver a consultar `/centers/{id}/needs`.
+- **Resultados esperados**:
+  - `Center.emergency_id` se persiste en BD; `GET /centers` devuelve el centro con estado derivado `"critico"` y urgentes ordenadas (`["Agua purificada", "Frazada polar"]`).
+  - Tras `PATCH /org/needs/{id}/cerrar`, la necesidad queda `"cerrada"` en BD y sale de `/centers/{id}/needs`.
+
+#### `IT-12` – Errores de necesidades, cascada de cierre manual sobre donación pendiente y centro inexistente (404)
+- **Integración**: `org_service` + `donation_service` + `center_service` ↔ BD (`needs`, `donations`, `donation_items`)
+- **Precondiciones/Fixture**: Centro con necesidad activa (meta `10`) y una donación pendiente de `4` unidades comprometidas por un donante.
+- **Entrada**: `POST /org/needs` duplicado del mismo insumo, `PUT /org/needs/{id}` con meta `2` (< comprometido), `PATCH /org/needs/{id}/cerrar`, edición/re-cierre posterior y `GET /centers/{uuid_inexistente}`.
+- **Pasos**:
+  1. Intentar duplicar necesidad activa y bajar meta por debajo de lo comprometido.
+  2. Cerrar la necesidad con aporte pendiente asociado y verificar `donations`/`donation_items`/`needs` en BD.
+  3. Intentar editar/cerrar la necesidad ya cerrada y consultar un centro inexistente.
+- **Resultados esperados**:
+  - Duplicado → `409`; meta menor a lo comprometido → `422`.
+  - Cierre manual → `200` y cascada en BD: `DonationItem.activo == False`, `motivo_cancelacion == "cierre_necesidad"`, `Donation.estado == "cancelada"`, `Need.cantidad_comprometida == 0`.
+  - Editar/re-cerrar necesidad cerrada → `409`; centro inexistente → `404`.
+
+---
+
+### Integración 7: Seguimiento y cancelación de aportes (`donation_service` ↔ `reception_service` + `center_service` ↔ BD)
+
+#### `IT-13` – Seguimiento paginado y cancelación de aporte revierte cupo y reabre necesidad
+- **Integración**: `routers/donation.py` + `routers/org.py` + `routers/center.py` → `donation_service` ↔ `reception_service` + `center_service` ↔ BD (`donations`, `donation_items`, `needs`)
+- **Precondiciones/Fixture**: Centro con necesidad activa de meta `8`; donante y organización autenticados.
+- **Entrada**: `POST /donations` (8 unidades), `GET /donations?limit=10&offset=0`, `GET /org/receptions/pending`, `POST /donations/{id}/cancel`.
+- **Pasos**:
+  1. Donante compromete el 100% (`Need` pasa a `completada`) y verifica su seguimiento paginado y la bandeja pendiente de la org.
+  2. Donante cancela el aporte y se verifican BD, `/org/receptions/pending` y `/centers/{id}/needs`.
+- **Resultados esperados**:
+  - `GET /donations` entrega `total == 1` con código `CA-...` e ítem activo.
+  - Tras cancelar (`200`): `Donation.estado == "cancelada"`, `DonationItem.motivo_cancelacion == "donante"`, `Need.cantidad_comprometida == 0`, `Need.estado == "activa"` (reabierta), desaparece de recepciones pendientes y reaparece en `/centers/{id}/needs`.
+
+#### `IT-14` – Cancelación de donación ajena (404) y doble cancelación (409)
+- **Integración**: `routers/donation.py` → `donation_service` ↔ BD (`donations`, `needs`)
+- **Precondiciones/Fixture**: Donación pendiente de `4` unidades perteneciente a Donante A; segundo usuario Donante B autenticado.
+- **Entrada**: `POST /donations/{id}/cancel` ejecutado por Donante B, luego dos veces por Donante A.
+- **Pasos**:
+  1. Donante B intenta cancelar la donación de Donante A.
+  2. Donante A cancela su donación e intenta cancelarla nuevamente.
+- **Resultados esperados**:
+  - Cancelación ajena → HTTP `404` (sin mutar `Donation` ni `Need`).
+  - Primera cancelación del dueño → `200`; segunda cancelación → `409` manteniendo `Need.cantidad_comprometida == 0`.
+
+---
+
+### Integración 8: Catálogo maestro, métricas globales y ciclo de emergencias (`admin_service` + `stats_service` + `org_service` ↔ BD)
+
+#### `IT-15` – Alta/baja/reactivación de insumo, agregados de métricas y cierre de emergencia
+- **Integración**: `routers/admin.py` + `routers/org.py` + `routers/stats.py` + `routers/emergency.py` → `admin_service` + `stats_service` + `org_service` ↔ BD (`insumos`, `emergencies`, `centers`, `donations`, `distribution_lots`)
+- **Precondiciones/Fixture**: Usuarios `admin`, `org` (`activa`, tipo `ambos` con `Center`) y `donor`.
+- **Entrada**: `POST/GET/DELETE /admin/catalog`, `GET /org/catalog/insumos`, `POST /admin/emergencies`, `GET /admin/stats`, `GET /stats`, `POST /admin/emergencies/{id}/close`.
+- **Pasos**:
+  1. Crear insumo, comprobar visibilidad en `/org/catalog/insumos`, dar de baja lógica (`DELETE`) y reactivar con el mismo nombre en minúsculas (`POST`).
+  2. Crear emergencia, vincular centro, registrar 1 donación recibida + 1 cancelada + 1 lote de distribución y consultar `/admin/stats` y `/stats`.
+  3. Cerrar la emergencia y consultar `/emergencies`, `/admin/stats` y `centers` en BD.
+- **Resultados esperados**:
+  - La reactivación conserva el UUID original del insumo.
+  - `/admin/stats` y `/stats` excluyen la donación cancelada (`donacionesTotales == 1`, `aportes == 1`, `entregasRealizadas == 1`).
+  - El cierre cambia `Emergency.estado` a `"cerrada"`, la retira de `/emergencies` y `Center.emergency_id` se mantiene como registro histórico.
+
+#### `IT-16` – Errores de catálogo en uso, duplicado, cierre inválido y autorización RBAC (409/404/403)
+- **Integración**: `routers/admin.py` → `dependencies/auth.py` + `admin_service` ↔ BD (`insumos`, `emergencies`, `needs`)
+- **Precondiciones/Fixture**: Usuarios `admin` y `donor`; insumo `"Linternas"` usado por una `Need` activa y emergencia en estado `cerrada`.
+- **Entrada**: Peticiones a `/admin/stats` y `/admin/catalog` como donante; alta duplicada `"LINTERNAS"` y `DELETE` sobre el insumo en uso como admin; `DELETE`/`close` sobre UUID inexistente y emergencia ya cerrada.
+- **Pasos**:
+  1. Verificar rechazo de rol `donor` en rutas `/admin/*`.
+  2. Intentar duplicar insumo activo, borrar insumo en uso y operar sobre registros cerrados/inexistentes.
+- **Resultados esperados**:
+  - Acceso de donante → `403`; insumo duplicado (*case-insensitive*) o en uso por `Need` activa → `409`; emergencia cerrada → `409`; inexistentes → `404`; `insumo.activo` permanece `True`.
+
+---
+
 ## 3. Implementación
 
 Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin dependencias de UI ni contenedores externos):
@@ -198,16 +343,20 @@ Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin de
 | Archivo | Contenido |
 |---|---|
 | [conftest.py](../chileaid-backend/tests/conftest.py) | BD SQLite temporal limpia por prueba (`base_limpia`), cliente `TestClient`, reseteo de `_s3_client` y fixtures (`crear_usuario`, `crear_organizacion`, `crear_emergencia`, `crear_centro`, `crear_insumo`, `crear_necesidad`, `autenticar`) |
-| [test_base_fixtures.py](../chileaid-backend/tests/integration/test_base_fixtures.py) | Prueba base de integración de autenticación (`/auth/me`) |
+| [test_base_fixtures.py](../chileaid-backend/tests/integration/test_base_fixtures.py) | Prueba base de integración de autenticación (`/auth/me`, `CU-17`) |
 | [test_it_centro_geocoding.py](../chileaid-backend/tests/integration/test_it_centro_geocoding.py) | `IT-1` e `IT-2` (`org_service` ↔ `geocoding_service` con stub `httpx.get` ↔ BD `centers`) |
 | [test_it_documentos_s3.py](../chileaid-backend/tests/integration/test_it_documentos_s3.py) | `IT-3` e `IT-4` (`document_service` ↔ `storage_service` con stub `boto3.client` ↔ BD `organization_documents`) |
 | [test_it_admin_org_activity.py](../chileaid-backend/tests/integration/test_it_admin_org_activity.py) | `IT-5` e `IT-6` (`admin_service` ↔ `activity_service` ↔ BD `organizations` + `activity_log`) |
 | [test_it_ciclo_donacion_stock.py](../chileaid-backend/tests/integration/test_it_ciclo_donacion_stock.py) | `IT-7` e `IT-8` (`donation_service` ↔ `reception_service` ↔ `distribution_service` ↔ BD `needs`/`donations`/`distribution_lots`) |
+| [test_it_registro_perfiles.py](../chileaid-backend/tests/integration/test_it_registro_perfiles.py) | `IT-9` e `IT-10` (`routers/auth` + `org_service` + `donor_service` + `activity_service` ↔ BD `users`/`organizations`/`activity_log`) |
+| [test_it_necesidades_consulta_mapa.py](../chileaid-backend/tests/integration/test_it_necesidades_consulta_mapa.py) | `IT-11` e `IT-12` (`org_service` ↔ `center_service` + cascada de cierre manual ↔ BD `centers`/`needs`/`donations`) |
+| [test_it_seguimiento_cancelacion.py](../chileaid-backend/tests/integration/test_it_seguimiento_cancelacion.py) | `IT-13` e `IT-14` (`donation_service` ↔ `reception_service` + `center_service` ↔ BD `donations`/`needs`) |
+| [test_it_catalogo_metricas_emergencias.py](../chileaid-backend/tests/integration/test_it_catalogo_metricas_emergencias.py) | `IT-15` e `IT-16` (`admin_service` + `stats_service` + `org_service` ↔ BD `insumos`/`emergencies`/`distribution_lots`) |
 
 Cada caso valida:
 1. **Respuesta HTTP/JSON** del controlador FastAPI (`status_code` y DTOs con alias camelCase).
 2. **Estado persistido en BD** (consultas directas con SQLAlchemy tras `db.expire_all()` para evitar lecturas en caché).
-3. **Efectos laterales** (eventos creados en `activity_log`, llamadas registradas en los stubs de `httpx` / `boto3`, cierre automático de necesidades y ausencia de mutaciones en caminos de error).
+3. **Efectos laterales** (eventos creados en `activity_log`, llamadas registradas en los stubs de `httpx` / `boto3`, cascada de cierre de necesidad, reapertura de necesidades al cancelar y ausencia de mutaciones en caminos de error).
 
 ---
 
@@ -217,8 +366,8 @@ Cada caso valida:
 
 ```bash
 cd chileaid-backend
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements-dev.txt
 
 # 1) Ejecutar solo las pruebas de integración
@@ -239,19 +388,27 @@ configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.16.0, bdd-9.0.1, cov-7.1.0
 collecting ... 
-collected 26 items / 17 deselected / 9 selected                                
+collected 150 items / 133 deselected / 17 selected                             
 
-tests/integration/test_base_fixtures.py::test_usuario_creado_puede_autenticarse PASSED [ 11%]
-tests/integration/test_it_admin_org_activity.py::test_it_5_admin_aprueba_y_rechaza_orgs_con_auditoria_en_activity_log PASSED [ 22%]
-tests/integration/test_it_admin_org_activity.py::test_it_6_transicion_invalida_409_y_org_inexistente_404_sin_auditoria PASSED [ 33%]
-tests/integration/test_it_centro_geocoding.py::test_it_1_alta_centro_sin_coordenadas_geocodifica_y_persiste PASSED [ 44%]
-tests/integration/test_it_centro_geocoding.py::test_it_2_degradacion_elegante_timeout_nominatim_y_rechazo_emergencia_cerrada PASSED [ 55%]
-tests/integration/test_it_ciclo_donacion_stock.py::test_it_7_ciclo_completo_donacion_recepcion_y_lote_distribucion PASSED [ 66%]
-tests/integration/test_it_ciclo_donacion_stock.py::test_it_8_bloqueo_sobrestock_422_cancelacion_recibida_409_y_stock_insuficiente_422 PASSED [ 77%]
-tests/integration/test_it_documentos_s3.py::test_it_3_documentos_s3_presigned_url_guardado_y_listado PASSED [ 88%]
-tests/integration/test_it_documentos_s3.py::test_it_4_error_s3_sin_config_o_client_error_no_ensucia_bd PASSED [100%]
+tests/integration/test_base_fixtures.py::test_usuario_creado_puede_autenticarse PASSED [  5%]
+tests/integration/test_it_admin_org_activity.py::test_it_5_admin_aprueba_y_rechaza_orgs_con_auditoria_en_activity_log PASSED [ 11%]
+tests/integration/test_it_admin_org_activity.py::test_it_6_transicion_invalida_409_y_org_inexistente_404_sin_auditoria PASSED [ 17%]
+tests/integration/test_it_catalogo_metricas_emergencias.py::test_it_15_catalogo_maestro_metricas_agregadas_y_ciclo_emergencia PASSED [ 23%]
+tests/integration/test_it_catalogo_metricas_emergencias.py::test_it_16_errores_catalogo_en_uso_duplicado_emergencia_y_rbacs PASSED [ 29%]
+tests/integration/test_it_centro_geocoding.py::test_it_1_alta_centro_sin_coordenadas_geocodifica_y_persiste PASSED [ 35%]
+tests/integration/test_it_centro_geocoding.py::test_it_2_degradacion_elegante_timeout_nominatim_y_rechazo_emergencia_cerrada PASSED [ 41%]
+tests/integration/test_it_ciclo_donacion_stock.py::test_it_7_ciclo_completo_donacion_recepcion_y_lote_distribucion PASSED [ 47%]
+tests/integration/test_it_ciclo_donacion_stock.py::test_it_8_bloqueo_sobrestock_422_cancelacion_recibida_409_y_stock_insuficiente_422 PASSED [ 52%]
+tests/integration/test_it_documentos_s3.py::test_it_3_documentos_s3_presigned_url_guardado_y_listado PASSED [ 58%]
+tests/integration/test_it_documentos_s3.py::test_it_4_error_s3_sin_config_o_client_error_no_ensucia_bd PASSED [ 64%]
+tests/integration/test_it_necesidades_consulta_mapa.py::test_it_11_vinculo_centro_emergencia_necesidades_y_consulta_publica_mapa PASSED [ 70%]
+tests/integration/test_it_necesidades_consulta_mapa.py::test_it_12_errores_necesidades_cascada_cierre_y_centro_inexistente PASSED [ 76%]
+tests/integration/test_it_registro_perfiles.py::test_it_9_registro_org_donante_y_edicion_de_perfiles PASSED [ 82%]
+tests/integration/test_it_registro_perfiles.py::test_it_10_errores_email_duplicado_en_registro_y_perfiles PASSED [ 88%]
+tests/integration/test_it_seguimiento_cancelacion.py::test_it_13_seguimiento_paginado_y_cancelacion_reabre_necesidad PASSED [ 94%]
+tests/integration/test_it_seguimiento_cancelacion.py::test_it_14_errores_cancelacion_ajena_404_y_doble_cancelacion_409 PASSED [100%]
 
-================= 9 passed, 17 deselected, 5 warnings in 7.02s =================
+===================== 17 passed, 133 deselected in 15.07s ======================
 ```
 
 ### Salida de `pytest --cov --cov-report=term-missing`
@@ -264,16 +421,36 @@ configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.16.0, bdd-9.0.1, cov-7.1.0
 collecting ... 
-collected 26 items                                                             
+collected 150 items                                                            
 
-tests/integration/test_base_fixtures.py .                                [  3%]
-tests/integration/test_it_admin_org_activity.py ..                       [ 11%]
-tests/integration/test_it_centro_geocoding.py ..                         [ 19%]
-tests/integration/test_it_ciclo_donacion_stock.py ..                     [ 26%]
-tests/integration/test_it_documentos_s3.py ..                            [ 34%]
-tests/steps/test_cu17_iniciar_sesion.py ......                           [ 57%]
-tests/steps/test_estado_backend.py .                                     [ 61%]
-tests/unit/test_auth_service.py ......                                   [ 84%]
+tests/integration/test_base_fixtures.py .                                [  0%]
+tests/integration/test_it_admin_org_activity.py ..                       [  2%]
+tests/integration/test_it_catalogo_metricas_emergencias.py ..            [  3%]
+tests/integration/test_it_centro_geocoding.py ..                         [  4%]
+tests/integration/test_it_ciclo_donacion_stock.py ..                     [  6%]
+tests/integration/test_it_documentos_s3.py ..                            [  7%]
+tests/integration/test_it_necesidades_consulta_mapa.py ..                [  8%]
+tests/integration/test_it_registro_perfiles.py ..                        [ 10%]
+tests/integration/test_it_seguimiento_cancelacion.py ..                  [ 11%]
+tests/steps/test_cu01_registrar_organizacion.py ...                      [ 13%]
+tests/steps/test_cu03_gestionar_necesidades.py ...                       [ 15%]
+tests/steps/test_cu04_consultar_necesidades.py ...                       [ 17%]
+tests/steps/test_cu05_comprometer_aporte.py ...                          [ 19%]
+tests/steps/test_cu07_confirmar_recepcion_steps.py ...                   [ 21%]
+tests/steps/test_cu08_gestionar_inventario.py ...                        [ 23%]
+tests/steps/test_cu17_iniciar_sesion.py ......                           [ 27%]
+tests/steps/test_cu19_gestionar_emergencias.py ...                       [ 29%]
+tests/steps/test_estado_backend.py .                                     [ 30%]
+tests/unit/test_auth_service.py ......                                   [ 34%]
+tests/unit/test_cu01_registro.py ..................                      [ 46%]
+tests/unit/test_cu01_rut_opcional.py ......                              [ 50%]
+tests/unit/test_cu03_necesidades.py ..........                           [ 56%]
+tests/unit/test_cu03_router_necesidades.py ...........                   [ 64%]
+tests/unit/test_cu04_consulta.py ...........                             [ 71%]
+tests/unit/test_cu05_aporte.py .......................                   [ 86%]
+tests/unit/test_cu07_confirmar_recepcion.py .....                        [ 90%]
+tests/unit/test_cu08_inventario.py ....                                  [ 92%]
+tests/unit/test_cu19_emergencias.py .......                              [ 97%]
 tests/unit/test_security.py ....                                         [100%]
 
 ================================ tests coverage ================================
@@ -282,21 +459,32 @@ _______________ coverage: platform linux, python 3.12.3-final-0 ________________
 Name                                   Stmts   Miss Branch BrPart  Cover   Missing
 ----------------------------------------------------------------------------------
 app/core/security.py                      20      0      0      0   100%
-app/dependencies/auth.py                  41      9     10      5    73%   37, 41, 46-47, 51, 65, 87, 93-94
-app/routers/admin.py                      69     14      0      0    80%   60, 81-82, 119-120, 129-130, 139, 148, 161, 170, 183, 194, 204
-app/routers/auth.py                       36      7      4      1    75%   61-62, 82-83, 100-104
-app/routers/center.py                     18      3      0      0    83%   41, 56, 64
-app/routers/donation.py                   21      2      0      0    90%   36-37
-app/routers/emergency.py                  10      1      0      0    90%   30
-app/routers/org.py                        98     37     18      0    53%   86-92, 123, 132-138, 152, 161-164, 175, 185-197, 208-222, 232-245, 323
-app/services/admin_service.py            124     76     30      1    36%   38-39, 77-95, 130, 144-151, 156-163, 172, 189-218, 229-249, 262-269, 279-289, 298-308, 319-338
+app/dependencies/auth.py                  41      8     10      4    76%   37, 41, 46-47, 51, 87, 93-94
+app/routers/admin.py                      69      7      0      0    90%   81-82, 119-120, 129-130, 139
+app/routers/auth.py                       36      3      4      1    85%   98-102
+app/routers/center.py                     18      0      0      0   100%
+app/routers/content.py                    17      4      0      0    76%   25, 31, 37, 43
+app/routers/donation.py                   21      0      0      0   100%
+app/routers/donor.py                      15      0      0      0   100%
+app/routers/emergency.py                  10      0      0      0   100%
+app/routers/geocode.py                    13      1      2      1    87%   34
+app/routers/org.py                        98      1     18      1    98%   134
+app/services/activity_service.py          12      0      0      0   100%
+app/services/admin_service.py            126     23     30      1    81%   38-39, 77-95, 130, 144-151, 156-163
 app/services/auth_service.py              16      0      6      0   100%
-app/services/center_service.py            63     44     16      0    24%   40-53, 63-65, 70-72, 81-83, 107-114, 128-138, 157-183, 193-211, 228-235
-app/services/distribution_service.py      57     10     14      5    76%   76, 86, 112-126, 143, 150, 157
-app/services/donation_service.py          88     26     34      9    63%   65->60, 67, 112-139, 165, 174-196, 219, 225, 247, 255-256, 268, 284->286
-app/services/org_service.py              166    100     48      7    37%   62, 73, 75, 78, 99, 166, 189, 211, 250-272, 282-285, 299, 310, 326-356, 367-385, 400-436, 452, 469-470, 495-521, 542-582, 594-611
-app/services/reception_service.py         36      5     12      5    79%   67, 112, 121, 127, 135
+app/services/center_service.py            64      0     16      0   100%
+app/services/content_service.py           10      4      0      0    60%   20, 33, 75, 154
+app/services/distribution_service.py      59      6     16      6    84%   77, 87, 115, 145, 158, 165
+app/services/document_service.py          30      0      2      0   100%
+app/services/donation_service.py          90      1     34      1    98%   187
+app/services/donor_service.py             19      0      4      1    96%   42->56
+app/services/geo_service.py                4      0      0      0   100%
+app/services/geocoding_service.py         31      5      4      2    80%   51, 67, 76-78
+app/services/org_service.py              167      7     48     10    92%   73, 75, 166, 211, 252, 263->270, 265, 436->431, 502, 511->524
+app/services/reception_service.py         39      2     14      2    92%   67, 137
+app/services/stats_service.py             18      0      0      0   100%
+app/services/storage_service.py           26      3      4      0    90%   59-61
 ----------------------------------------------------------------------------------
-TOTAL                                    863    334    192     33    56%
-======================= 26 passed, 5 warnings in 15.57s ========================
+TOTAL                                   1079     75    212     30    91%
+======================== 150 passed in 62.96s (0:01:02) ========================
 ```
