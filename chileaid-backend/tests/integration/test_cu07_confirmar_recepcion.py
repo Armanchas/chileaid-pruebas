@@ -1,3 +1,5 @@
+import pytest
+
 from app.models import (
     Center,
     CenterStatus,
@@ -10,6 +12,8 @@ from app.models import (
     NeedStatus,
     UserRole,
 )
+
+pytestmark = pytest.mark.integracion
 
 
 def _crear_insumo(db, nombre="Agua"):
