@@ -21,7 +21,16 @@ DATABASE_URL = os.environ["DATABASE_URL"]  # falla rápido y claro si no está s
 # pool_pre_ping: emite un ping antes de prestar cada conexión del pool y la
 # recicla si está muerta. Clave en Docker, donde el contenedor `db` puede
 # reiniciarse y dejar conexiones colgadas en el pool del backend.
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, future=True)
+POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
+MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=POOL_SIZE,
+    max_overflow=MAX_OVERFLOW,
+    future=True,
+)
 
 # autoflush=False: no se hace flush implícito antes de cada query (control
 # explícito). autocommit no se pasa: en SQLAlchemy 2.0 fue eliminado y la
