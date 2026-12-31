@@ -26,6 +26,7 @@ from app.models import (  # noqa: E402
     Need,
     NeedStatus,
     Organization,
+    OrganizationStatus,
     TipoCentro,
     Urgencia,
     User,
@@ -74,12 +75,14 @@ def crear_organizacion(db):
         usuario,
         nombre="Organización de prueba",
         tipo_centro=TipoCentro.CENTRO_ACOPIO,
+        estado=OrganizationStatus.ACTIVA,
         **datos,
     ):
         organizacion = Organization(
             user_id=usuario.id,
             nombre=nombre,
             tipo_centro=tipo_centro,
+            estado=estado,
             **datos,
         )
         db.add(organizacion)

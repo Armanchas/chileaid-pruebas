@@ -9,6 +9,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.services.admin_service import approve_org
 
 pytestmark = pytest.mark.integracion
 
@@ -46,6 +47,9 @@ def test_it_9_registro_org_donante_y_edicion_de_perfiles(client, db):
     )
     assert log_db is not None
     assert log_db.tipo == ActivityType.ORG_REGISTRADA
+
+    # La organización debe estar aprobada antes de operar.
+    approve_org(db, org_db.id)
 
     # 2) Login y actualización de perfil de organización (CU-09 / CU-14)
     token_org = client.post(

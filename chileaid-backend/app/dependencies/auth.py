@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.database import get_db
-from app.models import User, UserRole
+from app.models import Organization, OrganizationStatus, User, UserRole
 
 # tokenUrl apunta al endpoint de login (para el flujo de Swagger).
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -71,16 +71,13 @@ def require_role(*roles: UserRole):
     return checker
 
 
-def get_current_organization_id(
-    _current_user: User = Depends(require_role(UserRole.ORG)),
-    token: str = Depends(oauth2_scheme),
+def _organization_id_for_states(
+    current_user: User,
+    token: str,
+    db: Session,
+    allowed_states: tuple[OrganizationStatus, ...],
 ) -> uuid.UUID:
-    """Resuelve el `organization_id` de la org autenticada desde el JWT.
-
-    Exige `role=ORG` (403 vía `require_role`) y lee el claim `organization_id`
-    que el login incrusta en el token. 403 si el token no trae una organización
-    válida (p. ej. una cuenta org sin organización asociada).
-    """
+    """Valida pertenencia y estado actual de la organización del token."""
     payload = decode_access_token(token)
     org_id_raw = payload.get("organization_id") if payload else None
     if org_id_raw is None:
@@ -89,9 +86,55 @@ def get_current_organization_id(
             detail="El token no tiene una organización asociada",
         )
     try:
-        return uuid.UUID(org_id_raw)
+        org_id = uuid.UUID(org_id_raw)
     except (ValueError, TypeError):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="El token no tiene una organización válida",
         )
+    organization = db.scalar(
+        select(Organization).where(
+            Organization.id == org_id,
+            Organization.user_id == current_user.id,
+        )
+    )
+    if organization is None or organization.estado not in allowed_states:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La organización debe estar aprobada y activa",
+        )
+    return organization.id
+
+
+def get_current_organization_id(
+    _current_user: User = Depends(require_role(UserRole.ORG)),
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> uuid.UUID:
+    """Las funciones operativas requieren una organización activa."""
+    return _organization_id_for_states(
+        _current_user, token, db, (OrganizationStatus.ACTIVA,),
+    )
+
+
+def get_profile_organization_id(
+    current_user: User = Depends(require_role(UserRole.ORG)),
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> uuid.UUID:
+    """Perfil y documentos disponibles durante la acreditación pendiente."""
+    return _organization_id_for_states(
+        current_user, token, db,
+        (OrganizationStatus.ACTIVA, OrganizationStatus.PENDIENTE),
+    )
+
+
+def require_active_organization_or_admin(
+    current_user: User = Depends(require_role(UserRole.ORG, UserRole.ADMIN)),
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """El catálogo compartido exige aprobación a las organizaciones."""
+    if current_user.role == UserRole.ORG:
+        get_current_organization_id(current_user, token, db)
+    return current_user

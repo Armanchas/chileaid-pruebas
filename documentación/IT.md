@@ -47,11 +47,11 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 
 | Caso de Uso | Descripción | Pruebas de Integración |
 |---|---|---|
-| `CU-01` | Registrar organización receptora | `IT-9`, `IT-10` |
-| `CU-02` | Validar organización receptora | `IT-5`, `IT-6` |
+| `CU-01` | Registrar organización receptora | `IT-9`, `IT-10`, `IT-19` |
+| `CU-02` | Validar organización receptora | `IT-5`, `IT-6`, `IT-18` |
 | `CU-03` | Gestionar lista de necesidades | `IT-11`, `IT-12`, `test_cu03_router_necesidades` |
 | `CU-04` | Consultar necesidades | `IT-11`, `IT-12` |
-| `CU-05` | Comprometer aporte | `IT-7`, `IT-8`, `IT-13` |
+| `CU-05` | Comprometer aporte | `IT-7`, `IT-8`, `IT-13`, `IT-20` |
 | `CU-06` | Hacer seguimiento de aporte | `IT-13`, `IT-14` |
 | `CU-07` | Confirmar recepción de aporte | `IT-7`, `IT-8`, `test_cu07_confirmar_recepcion` |
 | `CU-08` | Gestionar inventario | `IT-7`, `IT-8`, `test_cu08_inventario` |
@@ -60,10 +60,10 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 | `CU-11` | Visualizar información en el mapa | `IT-11`, `IT-12` |
 | `CU-12` | Gestionar catálogo global de insumos | `IT-15`, `IT-16` |
 | `CU-13` | Visualizar métricas globales de la plataforma | `IT-5`, `IT-15`, `IT-16` |
-| `CU-14` | Gestionar perfil e información institucional | `IT-3`, `IT-4`, `IT-9`, `IT-10` |
-| `CU-15` | Registrar lotes de distribución y despachos | `IT-7`, `IT-8`, `test_cu08_inventario` |
+| `CU-14` | Gestionar perfil e información institucional | `IT-3`, `IT-4`, `IT-9`, `IT-10`, `IT-19` |
+| `CU-15` | Registrar lotes de distribución y despachos | `IT-7`, `IT-8`, `IT-15`, `test_cu08_inventario` |
 | `CU-16` | Registrar donante particular | `IT-9`, `IT-10` |
-| `CU-17` | Iniciar sesión | `test_base_fixtures`, `IT-9`, `IT-17`, `IT-18` |
+| `CU-17` | Iniciar sesión | `test_base_fixtures`, `IT-9`, `IT-17`, `IT-21` |
 | `CU-18` | Cancelar aporte | `IT-13`, `IT-14` |
 | `CU-19` | Gestionar emergencias | `IT-15`, `IT-16` |
 | `CU-20` | Vincular centro a emergencia | `IT-1`, `IT-2`, `IT-11` |
@@ -348,7 +348,7 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 - **Resultados esperados**:
   - Login y `/auth/me` responden HTTP `200`; `org` resuelve `organizationId` desde BD y cada rol accede con `200` a su ruta protegida.
 
-#### `IT-18` – Errores de autenticación (401) y aislamiento entre roles (403)
+#### `IT-21` – Errores de autenticación (401) y aislamiento entre roles (403)
 - **Integración**: `routers/auth.py` → `auth_service` + `dependencies/auth.py` ↔ BD (`users`)
 - **Precondiciones/Fixture**: Un usuario `donor` registrado.
 - **Entrada**: `POST /auth/login` con contraseña errónea y con email inexistente; `GET /auth/me` con token alterado; `GET /admin/stats` con token `donor`.
@@ -379,7 +379,10 @@ Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin de
 | [test_it_necesidades_consulta_mapa.py](../chileaid-backend/tests/integration/test_it_necesidades_consulta_mapa.py) | `IT-11` e `IT-12` (`org_service` ↔ `center_service` + cascada de cierre manual ↔ BD `centers`/`needs`/`donations`) |
 | [test_it_seguimiento_cancelacion.py](../chileaid-backend/tests/integration/test_it_seguimiento_cancelacion.py) | `IT-13` e `IT-14` (`donation_service` ↔ `reception_service` + `center_service` ↔ BD `donations`/`needs`) |
 | [test_it_catalogo_metricas_emergencias.py](../chileaid-backend/tests/integration/test_it_catalogo_metricas_emergencias.py) | `IT-15` e `IT-16` (`admin_service` + `stats_service` + `org_service` ↔ BD `insumos`/`emergencies`/`distribution_lots`) |
-| [test_it_autenticacion.py](../chileaid-backend/tests/integration/test_it_autenticacion.py) | `IT-17` e `IT-18` (`routers/auth` + `auth_service` + `dependencies/auth` ↔ BD `users`/`organizations`) |
+| [test_it_autenticacion.py](../chileaid-backend/tests/integration/test_it_autenticacion.py) | `IT-17` e `IT-21` (`routers/auth` + `auth_service` + `dependencies/auth` ↔ BD `users`/`organizations`) |
+| [test_cu02_acceso_organizaciones.py](../chileaid-backend/tests/integration/test_cu02_acceso_organizaciones.py) | `IT-18`: permisos por estado y desactivación/reactivación con el mismo token |
+| [test_cu01_documentos_registro.py](../chileaid-backend/tests/integration/test_cu01_documentos_registro.py) | `IT-19`: perfil y documentos de organizaciones pendientes; rechazo de accesos y archivos ajenos |
+| [test_cu05_conflicto_concurrencia.py](../chileaid-backend/tests/integration/test_cu05_conflicto_concurrencia.py) | `IT-20`: conflictos de concurrencia, reintento y respuesta 409 sin guardar el aporte rechazado |
 
 Cada caso valida:
 1. **Respuesta HTTP/JSON** del controlador FastAPI (`status_code` y DTOs con alias camelCase).

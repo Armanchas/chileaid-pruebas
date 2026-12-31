@@ -55,7 +55,7 @@ def slug(text: str) -> str:
 ADMIN_EMAIL = "admin@chileaid.cl"
 
 INSUMO_AGUA_EMBOTELLADA = "Agua embotellada"
-REGION_BIOBIO = "Bío Bío"
+REGION_BIOBIO = "Biobío"
 
 # (nombre, categoria, unidad) — catálogo base de 12 insumos.
 INSUMOS: list[tuple[str, InsumoCategory, str]] = [
@@ -80,7 +80,7 @@ ORGANIZACIONES: list[dict] = [
         "rut": "70.120.300-K",
         "email": "bomberos.losangeles@chileaid.cl",
         "tipo_centro": TipoCentro.AMBOS,
-        "direccion": "Valdivia 440, Los Ángeles, Bío Bío",
+        "direccion": "Valdivia 440, Los Ángeles, Biobío",
         "region": REGION_BIOBIO,
         "contacto_nombre": "Juan Pérez",
         "telefono": "+56912345678",
@@ -93,7 +93,7 @@ ORGANIZACIONES: list[dict] = [
         "email": "cruzroja.angol@chileaid.cl",
         "tipo_centro": TipoCentro.CENTRO_ACOPIO,
         "direccion": "Gral. Oscar Bonilla 695, Angol, Araucanía",
-        "region": "Araucanía",
+        "region": "La Araucanía",
         "contacto_nombre": "María González",
         "telefono": "+56923456789",
         "estado": OrganizationStatus.ACTIVA,
@@ -105,7 +105,7 @@ ORGANIZACIONES: list[dict] = [
         "email": "municipalidad.temuco@chileaid.cl",
         "tipo_centro": TipoCentro.PUNTO_DISTRIBUCION,
         "direccion": "Prat 650, Temuco, Araucanía",
-        "region": "Araucanía",
+        "region": "La Araucanía",
         "contacto_nombre": "Carlos Muñoz",
         "telefono": "+56934567890",
         "estado": OrganizationStatus.ACTIVA,
@@ -116,7 +116,7 @@ ORGANIZACIONES: list[dict] = [
         "rut": "69.264.100-7",
         "email": "municipalidad.concepcion@chileaid.cl",
         "tipo_centro": TipoCentro.AMBOS,
-        "direccion": "O'Higgins 525, Concepción, Bío Bío",
+        "direccion": "O'Higgins 525, Concepción, Biobío",
         "region": REGION_BIOBIO,
         "contacto_nombre": "Felipe Araya",
         "telefono": "+56956789012",
@@ -128,7 +128,7 @@ ORGANIZACIONES: list[dict] = [
         "rut": "65.432.100-8",
         "email": "techo.concepcion@chileaid.cl",
         "tipo_centro": TipoCentro.AMBOS,
-        "direccion": "Caupolicán 521, Concepción, Bío Bío",
+        "direccion": "Caupolicán 521, Concepción, Biobío",
         "region": REGION_BIOBIO,
         "contacto_nombre": "Ana Rojas",
         "telefono": "+56945678901",
@@ -159,7 +159,7 @@ DONANTES: list[tuple[str, str, str]] = [
 # (key, nombre, tipo, zona, fecha_inicio) — emergencias activas. La `key` enlaza
 # cada centro con su emergencia (ver CENTROS); dos eventos en regiones distintas.
 EMERGENCIAS: list[tuple[str, str, EmergencyType, str, date]] = [
-    ("biobio_incendio", "Incendio Forestal Bío Bío 2026", EmergencyType.INCENDIO, REGION_BIOBIO, date(2026, 1, 15)),
+    ("biobio_incendio", "Incendio Forestal Biobío 2026", EmergencyType.INCENDIO, REGION_BIOBIO, date(2026, 1, 15)),
     ("araucania_terremoto", "Terremoto La Araucanía 2026", EmergencyType.TERREMOTO, "La Araucanía", date(2026, 5, 18)),
 ]
 
@@ -176,7 +176,7 @@ CENTROS: list[dict] = [
         "nombre": "Centro de Acopio Bomberos Los Ángeles",
         "emergency_key": "biobio_incendio",
         "zona": "Los Ángeles",
-        "direccion": "Valdivia 440, Los Ángeles, Bío Bío",
+        "direccion": "Valdivia 440, Los Ángeles, Biobío",
         "horario_atencion": "Lunes a Domingo 08:00 - 20:00",
         "latitud": -37.4697,
         "longitud": -72.3522,
@@ -222,7 +222,7 @@ CENTROS: list[dict] = [
         "nombre": "Centro de Acopio Municipalidad de Concepción",
         "emergency_key": None,  # centro sin emergencia asociada (caso a cubrir)
         "zona": "Concepción",
-        "direccion": "O'Higgins 525, Concepción, Bío Bío",
+        "direccion": "O'Higgins 525, Concepción, Biobío",
         "horario_atencion": "Todos los días 09:00 - 21:00",
         "latitud": -36.8270,
         "longitud": -73.0498,

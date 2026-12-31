@@ -46,10 +46,10 @@ def test_it_17_login_por_rol_y_acceso_a_rutas_protegidas(
     assert client.get("/admin/stats", headers=h_admin).status_code == 200
 
 
-def test_it_18_errores_login_401_token_invalido_y_rol_cruzado_403(
+def test_it_21_errores_login_401_token_invalido_y_rol_cruzado_403(
     client, crear_usuario
 ):
-    """IT-18: credenciales malas (401), token alterado (401) y rol cruzado (403)."""
+    """IT-21: credenciales malas (401), token alterado (401) y rol cruzado (403)."""
     crear_usuario("donor-it18@prueba.cl", "clave-1234", role=UserRole.DONOR)
 
     r_bad_pass = client.post(
