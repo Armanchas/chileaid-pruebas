@@ -12,8 +12,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.dependencies.auth import get_current_organization_id, require_role
-from app.models import User, UserRole
+from app.dependencies.auth import (
+    get_current_organization_id,
+    get_profile_organization_id,
+    require_active_organization_or_admin,
+)
+from app.models import User
 from app.schemas.document import (
     DocumentUploadURLRequest,
     DocumentUploadURLResponse,
@@ -125,7 +129,7 @@ def update_org_center(
 
 @router.get("/profile", response_model=OrgProfileDTO)
 def get_org_profile(
-    organization_id: uuid.UUID = Depends(get_current_organization_id),
+    organization_id: uuid.UUID = Depends(get_profile_organization_id),
     db: Session = Depends(get_db),
 ) -> OrgProfileDTO:
     """Perfil de la organización autenticada (CU-09): identidad + contacto + estado."""
@@ -141,7 +145,7 @@ def get_org_profile(
 @router.put("/profile", response_model=OrgProfileDTO)
 def update_org_profile_endpoint(
     payload: UpdateOrgProfileDTO,
-    organization_id: uuid.UUID = Depends(get_current_organization_id),
+    organization_id: uuid.UUID = Depends(get_profile_organization_id),
     db: Session = Depends(get_db),
 ) -> OrgProfileDTO:
     """Actualiza los datos de contacto de la organización autenticada (CU-09).
@@ -168,7 +172,7 @@ def get_org_needs(
 def get_catalog_insumos(
     # Lectura compartida: la org lo usa para el alta de necesidades y el admin
     # para gestionar el catálogo (la mutación del catálogo sí es solo admin).
-    _: User = Depends(require_role(UserRole.ORG, UserRole.ADMIN)),
+    _: User = Depends(require_active_organization_or_admin),
     db: Session = Depends(get_db),
 ) -> list[InsumoCatalogDTO]:
     """Catálogo de insumos solicitables (con IDs reales) para el alta de necesidades."""
@@ -274,7 +278,7 @@ def confirm_reception_endpoint(
 
 @router.get("/documents", response_model=list[OrgDocumentDTO])
 def list_documents(
-    organization_id: uuid.UUID = Depends(get_current_organization_id),
+    organization_id: uuid.UUID = Depends(get_profile_organization_id),
     db: Session = Depends(get_db),
 ) -> list[OrgDocumentDTO]:
     """Lista los documentos de respaldo de la org con URLs firmadas de descarga."""
@@ -284,7 +288,7 @@ def list_documents(
 @router.post("/documents/upload-url", response_model=DocumentUploadURLResponse)
 def request_upload_url(
     payload: DocumentUploadURLRequest,
-    organization_id: uuid.UUID = Depends(get_current_organization_id),
+    organization_id: uuid.UUID = Depends(get_profile_organization_id),
 ) -> DocumentUploadURLResponse:
     """Devuelve una URL presignada de subida directa a S3 (RF-03, CU-01)."""
     return svc_get_upload_url(organization_id, payload.nombre_archivo)
@@ -293,10 +297,12 @@ def request_upload_url(
 @router.post("/documents", response_model=OrgDocumentDTO, status_code=status.HTTP_201_CREATED)
 def save_document_record(
     payload: SaveDocumentRequest,
-    organization_id: uuid.UUID = Depends(get_current_organization_id),
+    organization_id: uuid.UUID = Depends(get_profile_organization_id),
     db: Session = Depends(get_db),
 ) -> OrgDocumentDTO:
     """Registra un documento tras su subida exitosa a S3 (RF-03)."""
+    if not payload.object_key.startswith(f"orgs/{organization_id}/"):
+        raise HTTPException(status_code=403, detail="El documento no pertenece a la organización")
     return svc_save_document(
         db, organization_id, payload.nombre_archivo, payload.object_key, payload.tipo
     )

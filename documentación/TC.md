@@ -669,3 +669,123 @@ Tres centros: uno sin ningún compromiso (cobertura 0%), uno con el compromiso m
 
 **Resultados esperados**
 El centro con cobertura 0% se muestra como "crítico"; el centro con cobertura 1% se muestra como "en capacidad" (el estado cambia exactamente al pasar de 0); y el centro con cobertura 100% se muestra como "cerrado". Los colores/íconos de los marcadores coinciden con el estado de cada centro.
+
+
+## CU-02 — Validar organización receptora
+
+Cada caso parte de datos independientes. Preparar las cuentas y organizaciones con los fixtures de `tests/conftest.py`; usar `clave-1234` para las cuentas de prueba. Las acciones de aprobación se ejercitan por la API para comprobar permisos aunque la interfaz oculte la opción.
+
+### TC-CU02-01 — Aprobación exitosa
+
+**Datos y precondiciones**: administrador `admin-cu02@prueba.cl` y organización de `org-cu02@prueba.cl` en estado pendiente, sin eventos de aprobación.
+
+**Pasos detallados**
+1. Iniciar sesión como administrador y conservar el token recibido.
+2. Consultar `/admin/orgs` y obtener el identificador de la organización pendiente.
+3. Enviar `POST /admin/orgs/{id}/approve` con ese token.
+4. Volver a consultar la organización y los eventos de `/admin/activity`.
+
+**Resultados esperados**: respuesta 200; organización activa y exactamente un evento de aprobación asociado a ella.
+
+### TC-CU02-02 — Aprobación sin permisos
+
+**Datos y precondiciones**: donante `donante-cu02@prueba.cl` y organización pendiente de `org-cu02@prueba.cl`. Conservar su identificador y comprobar que no tiene eventos de aprobación.
+
+**Pasos detallados**
+1. Iniciar sesión como donante y conservar su token.
+2. Enviar `POST /admin/orgs/{id}/approve` con el token del donante.
+3. Consultar en la base de prueba el estado de la organización y sus eventos.
+
+**Resultados esperados**: respuesta 403; la organización sigue pendiente y no se registra ningún evento.
+
+### TC-CU02-03 — Segunda aprobación
+
+**Datos y precondiciones**: administrador autenticado y organización pendiente, preparados como en TC-CU02-01.
+
+**Pasos detallados**
+1. Obtener el identificador de la organización mediante `/admin/orgs`.
+2. Enviar `POST /admin/orgs/{id}/approve` y comprobar la respuesta 200.
+3. Repetir la aprobación con el mismo identificador y token.
+4. Consultar el estado de la organización y contar sus eventos de aprobación.
+
+**Resultados esperados**: la segunda petición responde 409; la organización sigue activa y conserva un único evento de aprobación.
+
+Las funciones operativas de `/org` requieren estado activo. Las pendientes pueden usar perfil y documentos; rechazadas e inactivas reciben 403 también en esos endpoints. Desactivar y reactivar aplica estos permisos al mismo token ya emitido (IT-18).
+
+## CU-09 — Gestionar cuenta de usuario
+
+Ejecutar cada caso para donante y organización activa, con datos independientes. Preparar `cuenta-cu09@prueba.cl`, contraseña `clave-1234` y nombre o contacto Ana. El donante usa GET/PUT `/me/donor`; la organización usa GET/PUT `/org/profile`. Conservar el token para consultar el perfil después de editarlo.
+
+### TC-CU09-01 — Actualización exitosa
+
+**Datos y precondiciones**: correo `nuevo@prueba.cl` sin registrar. Donante: nombre Ana Nueva y apellido Soto. Organización: contacto Ana Nueva, teléfono `999` y región Valparaíso.
+
+**Pasos detallados**
+1. Iniciar sesión y consultar el perfil actual del actor correspondiente.
+2. Guardar los datos indicados y el correo nuevo mediante PUT al endpoint de su perfil.
+3. Volver a consultar el perfil con el mismo token y comparar los campos editados.
+4. Iniciar sesión con `nuevo@prueba.cl` y la contraseña original.
+5. Intentar iniciar sesión con el correo anterior y la misma contraseña.
+
+**Resultados esperados**: actualización y consultas responden 200; los cambios quedan persistidos. El correo nuevo permite ingresar (200) y el anterior recibe 401. Se conserva la identidad de la cuenta.
+
+### TC-CU09-02 — Correo ocupado
+
+**Datos y precondiciones**: otra cuenta posee `ocupado@prueba.cl`. Usar los datos modificados de TC-CU09-01 para comprobar que el rechazo no guarda cambios parciales.
+
+**Pasos detallados**
+1. Iniciar sesión y consultar el perfil; conservar todos sus valores originales.
+2. Preparar una edición de nombre/apellido o contacto/teléfono/región con el correo `ocupado@prueba.cl`.
+3. Enviar la edición mediante PUT al endpoint correspondiente.
+4. Consultar nuevamente el perfil con el mismo token y compararlo completo con el original.
+
+**Resultados esperados**: respuesta 409; ningún campo del perfil cambia, incluido el correo.
+
+### TC-CU09-03 — Nombre o contacto vacío
+
+**Datos y precondiciones**: cuenta autenticada. El campo `nombre` del donante o `contactoNombre` de la organización contiene exactamente tres espacios; los demás campos tienen valores válidos.
+
+**Pasos detallados**
+1. Consultar el perfil y conservar sus valores originales.
+2. Preparar una edición con tres espacios en el campo indicado y otros datos modificados válidos.
+3. Enviar la edición mediante PUT al endpoint correspondiente.
+4. Volver a consultar el perfil y comparar todos los campos con los valores originales.
+
+**Resultados esperados**: respuesta 422 por campo vacío al recortar espacios; ningún cambio queda guardado.
+
+## CU-16 — Registrar donante particular
+
+Cada caso usa datos independientes. Datos válidos: nombre Ana, apellido Pérez, correo `donante-cu16@prueba.cl`, contraseña y confirmación `clave-1234`. El visitante comienza sin sesión y el correo debe estar disponible salvo en el caso negativo.
+
+### TC-CU16-01 — Registro con sesión inmediata
+
+**Pasos detallados**
+1. Comprobar que no existe una cuenta con el correo indicado.
+2. Enviar los datos válidos a `POST /auth/register/donor`.
+3. Conservar el token recibido y consultar `/me/donor` con él.
+4. Consultar la cuenta persistida y verificar su rol y que la contraseña esté protegida.
+
+**Resultados esperados**: registro 201, perfil 200 con el correo registrado y una única cuenta con rol donante. La contraseña almacenada es un hash que verifica la contraseña ingresada.
+
+### TC-CU16-02 — Correo registrado por una organización
+
+**Datos y precondiciones**: preparar una organización cuyo representante use `donante-cu16@prueba.cl`; conservar el identificador y rol de esa cuenta.
+
+**Pasos detallados**
+1. Comprobar que existe una única cuenta con el correo indicado y rol organización.
+2. Enviar los datos válidos de donante con ese mismo correo a `POST /auth/register/donor`.
+3. Consultar de nuevo las cuentas y comparar el identificador y rol de la cuenta original.
+
+**Resultados esperados**: respuesta 409; no se crea un donante ni se emite sesión. Se conserva una única cuenta con el identificador y rol originales.
+
+### TC-CU16-03 — Contraseña en el mínimo permitido
+
+**Datos y precondiciones**: correo disponible y datos válidos; contraseña y confirmación `123456`, de exactamente seis caracteres.
+
+**Pasos detallados**
+1. Comprobar que el correo no esté registrado y que ambas contraseñas tengan seis caracteres y coincidan.
+2. Enviar los datos a `POST /auth/register/donor`.
+3. Consultar `/me/donor` con el token recibido.
+4. Consultar la cuenta persistida y verificar que su hash corresponda a la contraseña de seis caracteres.
+
+**Resultados esperados**: registro 201, perfil 200 con el correo indicado y sesión inmediata; la contraseña se almacena protegida.

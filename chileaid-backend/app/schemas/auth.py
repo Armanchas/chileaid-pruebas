@@ -122,10 +122,8 @@ class RegisterDonorRequest(BaseModel):
 class RegisterResult(BaseModel):
     """Confirmación mínima del registro. Espejo de `RegisterResult` del frontend.
 
-    `token` viene poblado en el registro de organización (para subir el
-    documento de respaldo en el mismo flujo, antes de ir a `/login`) aunque la
-    org nazca Pendiente (verificación del admin, CU-02); en el registro de
-    donante también viaja token, ya que esa cuenta no requiere aprobación.
+    El registro de organización devuelve `token=None`: confirma la solicitud
+    pendiente sin iniciar sesión. El donante usa la respuesta TokenResponse.
     """
 
     success: bool = True

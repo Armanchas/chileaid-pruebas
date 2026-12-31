@@ -61,7 +61,7 @@ export type TipoCentro = 'centro_acopio' | 'punto_distribucion' | 'ambos'
  * campos en tres secciones (organización · contacto · credenciales), `rut`
  * opcional. La org queda en estado "Pendiente" hasta que el equipo de Chile Aid
  * la verifique. El documento de respaldo NO viaja en este payload — se sube
- * aparte (flujo de presigned URL) usando el token que devuelve el registro; ver
+ * aparte por `/org/documents` usando autenticación temporal; ver
  * `useOrgRegisterViewModel.submit`.
  */
 export interface OrgRegisterPayload {
@@ -98,10 +98,8 @@ function apiErrorMessage(err: unknown, fallback: string): string {
 /**
  * Resultado tipado de un intento de registro.
  *
- * `token` viene poblado tanto para donante como para organización: en el caso
- * de la org, el JWT autoriza la subida del documento de respaldo en el mismo
- * flujo de registro, aunque la cuenta siga "Pendiente" hasta la aprobación del
- * admin (el token no la activa, solo habilita `/org/documents/*` de entrada).
+ * El donante recibe un token inmediato. El registro de organización confirma
+ * el alta sin sesión; la carga de acreditación autentica la cuenta por separado.
  */
 export interface RegisterResult {
   success: boolean
@@ -202,11 +200,9 @@ export const authService = {
   /**
    * Registra una organización receptora (`POST /auth/register/org`, CU-01).
    *
-   * La org nace en estado "Pendiente" hasta que un admin la apruebe, pero el
-   * backend sí devuelve un JWT (igual al de login) para que el flujo de
-   * registro pueda subir el documento de respaldo de inmediato — ver
-   * `useOrgRegisterViewModel.submit`. El backend valida los campos (422) y la
-   * unicidad del email (409); cualquier 4xx se traduce a
+   * La org nace pendiente y el registro no emite sesión. El formulario autentica
+   * temporalmente la cuenta para subir documentos por los endpoints existentes.
+   * El backend valida campos (422) y email único (409); cualquier 4xx se traduce a
    * `{ success: false, error }` con un mensaje legible para el formulario.
    */
   async registerOrganization(payload: OrgRegisterPayload): Promise<RegisterResult> {

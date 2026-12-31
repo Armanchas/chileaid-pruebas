@@ -227,16 +227,18 @@ export function useOrgRegisterViewModel() {
 
       const file = documentFile.value
       const tipo = file ? resolveDocumentTipo(file.name) : null
-      let docPending = Boolean(file && tipo && !result.token)
-      if (result.token && file && tipo) {
+      let docPending = false
+      if (file && tipo) {
         try {
+          const session = await authService.login({ email: payload.email, password: payload.password })
+          if (!session.success || !session.token) throw new Error('No se pudo acreditar la cuenta.')
           const { presignedPost, objectKey } = await orgDocumentService.getUploadUrl(
             file.name,
             tipo,
-            result.token
+            session.token
           )
           await orgDocumentService.uploadToS3(presignedPost, file)
-          await orgDocumentService.saveDocument(file.name, objectKey, tipo, result.token)
+          await orgDocumentService.saveDocument(file.name, objectKey, tipo, session.token)
         } catch {
           docPending = true
         }
