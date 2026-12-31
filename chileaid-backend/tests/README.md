@@ -50,7 +50,7 @@ módulo nuevo, sumarlo en `[report] include`.
 Para medir solo con pruebas unitarias:
 
 ```bash
-pytest -m unit --ignore=tests/unit/test_cu03_router_necesidades.py --cov --cov-report=term-missing
+pytest -m unit --cov --cov-report=term-missing
 ```
 
 ## Ejecución automática

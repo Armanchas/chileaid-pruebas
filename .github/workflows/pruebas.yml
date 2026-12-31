@@ -34,7 +34,6 @@ jobs:
       - name: Pruebas unitarias con cobertura
         run: >
           pytest -m unit
-          --ignore=tests/unit/test_cu03_router_necesidades.py
           --cov --cov-report=term-missing --cov-report=xml
 
       - name: Suite completa (unitarias, API, integración y BDD)
