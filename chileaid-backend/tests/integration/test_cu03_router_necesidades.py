@@ -4,7 +4,7 @@ import pytest
 
 from app.models import NeedStatus, OrganizationStatus, UserRole
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.integracion
 
 
 @pytest.fixture

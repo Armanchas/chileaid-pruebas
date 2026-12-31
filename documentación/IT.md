@@ -47,23 +47,23 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 
 | Caso de Uso | Descripción | Pruebas de Integración |
 |---|---|---|
-| `CU-01` | Registrar organización receptora | `IT-9`, `IT-10` |
-| `CU-02` | Validar organización receptora | `IT-5`, `IT-6` |
-| `CU-03` | Gestionar lista de necesidades | `IT-11`, `IT-12` |
+| `CU-01` | Registrar organización receptora | `IT-9`, `IT-10`, `IT-19` |
+| `CU-02` | Validar organización receptora | `IT-5`, `IT-6`, `IT-18` |
+| `CU-03` | Gestionar lista de necesidades | `IT-11`, `IT-12`, `test_cu03_router_necesidades` |
 | `CU-04` | Consultar necesidades | `IT-11`, `IT-12` |
-| `CU-05` | Comprometer aporte | `IT-7`, `IT-8`, `IT-13` |
+| `CU-05` | Comprometer aporte | `IT-7`, `IT-8`, `IT-13`, `IT-20` |
 | `CU-06` | Hacer seguimiento de aporte | `IT-13`, `IT-14` |
-| `CU-07` | Confirmar recepción de aporte | `IT-7`, `IT-8` |
-| `CU-08` | Gestionar inventario | `IT-7`, `IT-8` |
+| `CU-07` | Confirmar recepción de aporte | `IT-7`, `IT-8`, `test_cu07_confirmar_recepcion` |
+| `CU-08` | Gestionar inventario | `IT-7`, `IT-8`, `test_cu08_inventario` |
 | `CU-09` | Gestionar cuenta de usuario | `IT-9`, `IT-10` |
 | `CU-10` | Localizar centros de acopio cercanos | `IT-1`, `IT-2`, `IT-11` |
 | `CU-11` | Visualizar información en el mapa | `IT-11`, `IT-12` |
 | `CU-12` | Gestionar catálogo global de insumos | `IT-15`, `IT-16` |
-| `CU-13` | Visualizar métricas globales de la plataforma | `IT-15`, `IT-16` |
-| `CU-14` | Gestionar perfil e información institucional | `IT-3`, `IT-4`, `IT-9`, `IT-10` |
-| `CU-15` | Registrar lotes de distribución y despachos | `IT-7`, `IT-8`, `IT-15` |
+| `CU-13` | Visualizar métricas globales de la plataforma | `IT-5`, `IT-15`, `IT-16` |
+| `CU-14` | Gestionar perfil e información institucional | `IT-3`, `IT-4`, `IT-9`, `IT-10`, `IT-19` |
+| `CU-15` | Registrar lotes de distribución y despachos | `IT-7`, `IT-8`, `IT-15`, `test_cu08_inventario` |
 | `CU-16` | Registrar donante particular | `IT-9`, `IT-10` |
-| `CU-17` | Iniciar sesión | `test_base_fixtures`, `IT-9` |
+| `CU-17` | Iniciar sesión | `test_base_fixtures`, `IT-9`, `IT-17`, `IT-21` |
 | `CU-18` | Cancelar aporte | `IT-13`, `IT-14` |
 | `CU-19` | Gestionar emergencias | `IT-15`, `IT-16` |
 | `CU-20` | Vincular centro a emergencia | `IT-1`, `IT-2`, `IT-11` |
@@ -336,6 +336,30 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 
 ---
 
+### Integración 9: Autenticación por rol y autorización RBAC (`routers/auth.py` + `auth_service` + `dependencies/auth.py`)
+
+#### `IT-17` – Inicio de sesión para los tres roles y acceso a endpoints protegidos
+- **Integración**: `routers/auth.py` → `auth_service.iniciar_sesion` + `dependencies/auth.py` ↔ BD (`users`, `organizations`)
+- **Precondiciones/Fixture**: Cuentas registradas como `donor`, `org` (con `Organization` activa asociada) y `admin`.
+- **Entrada**: `POST /auth/login` para cada rol, seguido de `GET /auth/me` y una ruta protegida propia (`GET /donations`, `GET /org/profile`, `GET /admin/stats`).
+- **Pasos**:
+  1. Autenticar cada rol y verificar los claims resueltos por `/auth/me` (`role`, `organizationId`).
+  2. Consultar un recurso protegido de cada rol con el token emitido.
+- **Resultados esperados**:
+  - Login y `/auth/me` responden HTTP `200`; `org` resuelve `organizationId` desde BD y cada rol accede con `200` a su ruta protegida.
+
+#### `IT-21` – Errores de autenticación (401) y aislamiento entre roles (403)
+- **Integración**: `routers/auth.py` → `auth_service` + `dependencies/auth.py` ↔ BD (`users`)
+- **Precondiciones/Fixture**: Un usuario `donor` registrado.
+- **Entrada**: `POST /auth/login` con contraseña errónea y con email inexistente; `GET /auth/me` con token alterado; `GET /admin/stats` con token `donor`.
+- **Pasos**:
+  1. Enviar credenciales inválidas y comprobar mensaje genérico anti-enumeración.
+  2. Consultar `/auth/me` con token inválido y `/admin/stats` con token de donante.
+- **Resultados esperados**:
+  - Credenciales erróneas → HTTP `401` (`"Email o contraseña incorrectos"`); token alterado → `401`; rol cruzado → `403`.
+
+---
+
 ## 3. Implementación
 
 Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin dependencias de UI ni contenedores externos):
@@ -344,6 +368,9 @@ Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin de
 |---|---|
 | [conftest.py](../chileaid-backend/tests/conftest.py) | BD SQLite temporal limpia por prueba (`base_limpia`), cliente `TestClient`, reseteo de `_s3_client` y fixtures (`crear_usuario`, `crear_organizacion`, `crear_emergencia`, `crear_centro`, `crear_insumo`, `crear_necesidad`, `autenticar`) |
 | [test_base_fixtures.py](../chileaid-backend/tests/integration/test_base_fixtures.py) | Prueba base de integración de autenticación (`/auth/me`, `CU-17`) |
+| [test_cu03_router_necesidades.py](../chileaid-backend/tests/integration/test_cu03_router_necesidades.py) | Pruebas de integración API para necesidades y catálogo de organización (`CU-03`) |
+| [test_cu07_confirmar_recepcion.py](../chileaid-backend/tests/integration/test_cu07_confirmar_recepcion.py) | Pruebas de integración API para recepción de aportes (`CU-07`) |
+| [test_cu08_inventario.py](../chileaid-backend/tests/integration/test_cu08_inventario.py) | Pruebas de integración API para inventario, stock y lotes (`CU-08`, `CU-15`) |
 | [test_it_centro_geocoding.py](../chileaid-backend/tests/integration/test_it_centro_geocoding.py) | `IT-1` e `IT-2` (`org_service` ↔ `geocoding_service` con stub `httpx.get` ↔ BD `centers`) |
 | [test_it_documentos_s3.py](../chileaid-backend/tests/integration/test_it_documentos_s3.py) | `IT-3` e `IT-4` (`document_service` ↔ `storage_service` con stub `boto3.client` ↔ BD `organization_documents`) |
 | [test_it_admin_org_activity.py](../chileaid-backend/tests/integration/test_it_admin_org_activity.py) | `IT-5` e `IT-6` (`admin_service` ↔ `activity_service` ↔ BD `organizations` + `activity_log`) |
@@ -352,6 +379,10 @@ Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin de
 | [test_it_necesidades_consulta_mapa.py](../chileaid-backend/tests/integration/test_it_necesidades_consulta_mapa.py) | `IT-11` e `IT-12` (`org_service` ↔ `center_service` + cascada de cierre manual ↔ BD `centers`/`needs`/`donations`) |
 | [test_it_seguimiento_cancelacion.py](../chileaid-backend/tests/integration/test_it_seguimiento_cancelacion.py) | `IT-13` e `IT-14` (`donation_service` ↔ `reception_service` + `center_service` ↔ BD `donations`/`needs`) |
 | [test_it_catalogo_metricas_emergencias.py](../chileaid-backend/tests/integration/test_it_catalogo_metricas_emergencias.py) | `IT-15` e `IT-16` (`admin_service` + `stats_service` + `org_service` ↔ BD `insumos`/`emergencies`/`distribution_lots`) |
+| [test_it_autenticacion.py](../chileaid-backend/tests/integration/test_it_autenticacion.py) | `IT-17` e `IT-21` (`routers/auth` + `auth_service` + `dependencies/auth` ↔ BD `users`/`organizations`) |
+| [test_cu02_acceso_organizaciones.py](../chileaid-backend/tests/integration/test_cu02_acceso_organizaciones.py) | `IT-18`: permisos por estado y desactivación/reactivación con el mismo token |
+| [test_cu01_documentos_registro.py](../chileaid-backend/tests/integration/test_cu01_documentos_registro.py) | `IT-19`: perfil y documentos de organizaciones pendientes; rechazo de accesos y archivos ajenos |
+| [test_cu05_conflicto_concurrencia.py](../chileaid-backend/tests/integration/test_cu05_conflicto_concurrencia.py) | `IT-20`: conflictos de concurrencia, reintento y respuesta 409 sin guardar el aporte rechazado |
 
 Cada caso valida:
 1. **Respuesta HTTP/JSON** del controlador FastAPI (`status_code` y DTOs con alias camelCase).
@@ -388,27 +419,49 @@ configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.16.0, bdd-9.0.1, cov-7.1.0
 collecting ... 
-collected 150 items / 133 deselected / 17 selected                             
+collected 152 items / 113 deselected / 39 selected                             
 
-tests/integration/test_base_fixtures.py::test_usuario_creado_puede_autenticarse PASSED [  5%]
-tests/integration/test_it_admin_org_activity.py::test_it_5_admin_aprueba_y_rechaza_orgs_con_auditoria_en_activity_log PASSED [ 11%]
-tests/integration/test_it_admin_org_activity.py::test_it_6_transicion_invalida_409_y_org_inexistente_404_sin_auditoria PASSED [ 17%]
-tests/integration/test_it_catalogo_metricas_emergencias.py::test_it_15_catalogo_maestro_metricas_agregadas_y_ciclo_emergencia PASSED [ 23%]
-tests/integration/test_it_catalogo_metricas_emergencias.py::test_it_16_errores_catalogo_en_uso_duplicado_emergencia_y_rbacs PASSED [ 29%]
-tests/integration/test_it_centro_geocoding.py::test_it_1_alta_centro_sin_coordenadas_geocodifica_y_persiste PASSED [ 35%]
-tests/integration/test_it_centro_geocoding.py::test_it_2_degradacion_elegante_timeout_nominatim_y_rechazo_emergencia_cerrada PASSED [ 41%]
-tests/integration/test_it_ciclo_donacion_stock.py::test_it_7_ciclo_completo_donacion_recepcion_y_lote_distribucion PASSED [ 47%]
-tests/integration/test_it_ciclo_donacion_stock.py::test_it_8_bloqueo_sobrestock_422_cancelacion_recibida_409_y_stock_insuficiente_422 PASSED [ 52%]
-tests/integration/test_it_documentos_s3.py::test_it_3_documentos_s3_presigned_url_guardado_y_listado PASSED [ 58%]
-tests/integration/test_it_documentos_s3.py::test_it_4_error_s3_sin_config_o_client_error_no_ensucia_bd PASSED [ 64%]
-tests/integration/test_it_necesidades_consulta_mapa.py::test_it_11_vinculo_centro_emergencia_necesidades_y_consulta_publica_mapa PASSED [ 70%]
-tests/integration/test_it_necesidades_consulta_mapa.py::test_it_12_errores_necesidades_cascada_cierre_y_centro_inexistente PASSED [ 76%]
-tests/integration/test_it_registro_perfiles.py::test_it_9_registro_org_donante_y_edicion_de_perfiles PASSED [ 82%]
-tests/integration/test_it_registro_perfiles.py::test_it_10_errores_email_duplicado_en_registro_y_perfiles PASSED [ 88%]
-tests/integration/test_it_seguimiento_cancelacion.py::test_it_13_seguimiento_paginado_y_cancelacion_reabre_necesidad PASSED [ 94%]
+tests/integration/test_base_fixtures.py::test_usuario_creado_puede_autenticarse PASSED [  2%]
+tests/integration/test_cu03_router_necesidades.py::test_organizacion_sin_centro_recibe_404[get-/org/center-None] PASSED [  5%]
+tests/integration/test_cu03_router_necesidades.py::test_organizacion_sin_centro_recibe_404[post-/org/needs-cuerpo1] PASSED [  7%]
+tests/integration/test_cu03_router_necesidades.py::test_organizacion_sin_centro_recibe_404[put-/org/needs/67e5eca0-cc0d-4ab3-88ee-6014de6433e4-cuerpo2] PASSED [ 10%]
+tests/integration/test_cu03_router_necesidades.py::test_organizacion_sin_centro_recibe_404[patch-/org/needs/8cd2236e-af83-4d3c-b19b-e2ee3ecb50b1/cerrar-None] PASSED [ 12%]
+tests/integration/test_cu03_router_necesidades.py::test_listar_necesidades_sin_centro_devuelve_lista_vacia PASSED [ 15%]
+tests/integration/test_cu03_router_necesidades.py::test_crear_necesidad_con_insumo_inexistente_404 PASSED [ 17%]
+tests/integration/test_cu03_router_necesidades.py::test_necesidad_de_otro_centro_no_se_edita_ni_se_cierra PASSED [ 20%]
+tests/integration/test_cu03_router_necesidades.py::test_listar_necesidades_y_centro_con_totales PASSED [ 23%]
+tests/integration/test_cu03_router_necesidades.py::test_catalogo_lista_solo_insumos_activos PASSED [ 25%]
+tests/integration/test_cu03_router_necesidades.py::test_cerrar_necesidad_y_segundo_cierre_409 PASSED [ 28%]
+tests/integration/test_cu03_router_necesidades.py::test_donante_no_gestiona_necesidades PASSED [ 30%]
+tests/integration/test_cu07_confirmar_recepcion.py::test_tc_cu07_01_confirmacion_exitosa_pasa_a_recibida_y_sube_lo_recibido PASSED [ 33%]
+tests/integration/test_cu07_confirmar_recepcion.py::test_tc_cu07_02_codigo_invalido_404_y_codigo_de_otro_centro_403 PASSED [ 35%]
+tests/integration/test_cu07_confirmar_recepcion.py::test_tc_cu07_03_segunda_confirmacion_409_y_no_se_suma_dos_veces PASSED [ 38%]
+tests/integration/test_cu07_confirmar_recepcion.py::test_tc_cu07_extra_no_confirmar_donacion_cancelada PASSED [ 41%]
+tests/integration/test_cu07_confirmar_recepcion.py::test_tc_cu07_listar_recepciones_pendientes PASSED [ 43%]
+tests/integration/test_cu08_inventario.py::test_tc_cu08_01_stock_igual_a_lo_recibido_menos_lo_distribuido PASSED [ 46%]
+tests/integration/test_cu08_inventario.py::test_tc_cu08_02_rol_sin_permiso_recibe_403 PASSED [ 48%]
+tests/integration/test_cu08_inventario.py::test_tc_cu08_03_stock_cero_sigue_en_lista_y_despachar_mas_da_422 PASSED [ 51%]
+tests/integration/test_cu08_inventario.py::test_tc_cu08_extra_no_permitir_despacho_desde_centro_cerrado PASSED [ 53%]
+tests/integration/test_it_admin_org_activity.py::test_it_5_admin_aprueba_y_rechaza_orgs_con_auditoria_en_activity_log PASSED [ 56%]
+tests/integration/test_it_admin_org_activity.py::test_it_6_transicion_invalida_409_y_org_inexistente_404_sin_auditoria PASSED [ 58%]
+tests/integration/test_it_autenticacion.py::test_it_17_login_por_rol_y_acceso_a_rutas_protegidas PASSED [ 61%]
+tests/integration/test_it_autenticacion.py::test_it_18_errores_login_401_token_invalido_y_rol_cruzado_403 PASSED [ 64%]
+tests/integration/test_it_catalogo_metricas_emergencias.py::test_it_15_catalogo_maestro_metricas_agregadas_y_ciclo_emergencia PASSED [ 66%]
+tests/integration/test_it_catalogo_metricas_emergencias.py::test_it_16_errores_catalogo_en_uso_duplicado_emergencia_y_rbacs PASSED [ 69%]
+tests/integration/test_it_centro_geocoding.py::test_it_1_alta_centro_sin_coordenadas_geocodifica_y_persiste PASSED [ 71%]
+tests/integration/test_it_centro_geocoding.py::test_it_2_degradacion_elegante_timeout_nominatim_y_rechazo_emergencia_cerrada PASSED [ 74%]
+tests/integration/test_it_ciclo_donacion_stock.py::test_it_7_ciclo_completo_donacion_recepcion_y_lote_distribucion PASSED [ 76%]
+tests/integration/test_it_ciclo_donacion_stock.py::test_it_8_bloqueo_sobrestock_422_cancelacion_recibida_409_y_stock_insuficiente_422 PASSED [ 79%]
+tests/integration/test_it_documentos_s3.py::test_it_3_documentos_s3_presigned_url_guardado_y_listado PASSED [ 82%]
+tests/integration/test_it_documentos_s3.py::test_it_4_error_s3_sin_config_o_client_error_no_ensucia_bd PASSED [ 84%]
+tests/integration/test_it_necesidades_consulta_mapa.py::test_it_11_vinculo_centro_emergencia_necesidades_y_consulta_publica_mapa PASSED [ 87%]
+tests/integration/test_it_necesidades_consulta_mapa.py::test_it_12_errores_necesidades_cascada_cierre_y_centro_inexistente PASSED [ 89%]
+tests/integration/test_it_registro_perfiles.py::test_it_9_registro_org_donante_y_edicion_de_perfiles PASSED [ 92%]
+tests/integration/test_it_registro_perfiles.py::test_it_10_errores_email_duplicado_en_registro_y_perfiles PASSED [ 94%]
+tests/integration/test_it_seguimiento_cancelacion.py::test_it_13_seguimiento_paginado_y_cancelacion_reabre_necesidad PASSED [ 97%]
 tests/integration/test_it_seguimiento_cancelacion.py::test_it_14_errores_cancelacion_ajena_404_y_doble_cancelacion_409 PASSED [100%]
 
-===================== 17 passed, 133 deselected in 15.07s ======================
+===================== 39 passed, 113 deselected in 28.90s ======================
 ```
 
 ### Salida de `pytest --cov --cov-report=term-missing`
