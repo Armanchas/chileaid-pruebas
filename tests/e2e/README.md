@@ -14,6 +14,7 @@ Siguen el ciclo de vida de un aporte (caso positivo, negativo y límite):
 | E2E-2 | Organización confirma la recepción con el código de seguimiento | TC-CU07-01 | `e2e_2_recepcion.cy.js` |
 | E2E-3 | Aporte que supera lo que falta es rechazado | TC-CU05-02 | `e2e_3_sobrestock.cy.js` |
 | E2E-4 | Aporte que completa la meta y luego se cancela | TC-CU05-03 | `e2e_4_cancelacion.cy.js` |
+| E2E-6 | Alta, acreditación y aprobación de una organización | CU-01, CU-02, CU-14 | `e2e_6_alta_organizacion.cy.js` |
 
 ## Requisitos
 
@@ -73,6 +74,7 @@ Las cuentas las crea el seed del backend (`chileaid-backend/seed.py`):
 
 | Actor | Cuenta |
 |---|---|
+| Administrador | `admin@chileaid.cl` |
 | Donante | `pedro.soto@gmail.com` |
 | Organización | `municipalidad.concepcion@chileaid.cl` (Centro de Acopio Municipalidad de Concepción) |
 
@@ -93,3 +95,5 @@ docker compose down -v && docker compose up -d
   conviene esperar un minuto entre dos ejecuciones seguidas de la suite.
 - Cypress no levanta el sistema: `docker compose up` debe estar corriendo antes
   de ejecutar las pruebas.
+- E2E-6 crea una organización con correo único e inicia sesión como administrador desde el formulario.
+- E2E-6 requiere almacenamiento S3 configurado con CORS para el origen del frontend.
