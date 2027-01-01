@@ -21,7 +21,8 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.models import Donation, DonationItem, DonationStatus, Need
 from app.schemas.reception import (
@@ -30,6 +31,8 @@ from app.schemas.reception import (
     ReceptionItemDTO,
 )
 from app.services.org_service import get_center_by_organization
+
+_MAX_CONCURRENCY_RETRIES = 50
 
 
 def _build_pending_dto(donation: Donation) -> PendingReceptionDTO:
@@ -100,6 +103,25 @@ def confirm_reception(
     En éxito, dentro de una transacción: marca `recibido`, sella `confirmado_at` e
     incrementa `cantidad_recibida` de cada necesidad (releída con `FOR UPDATE`).
     """
+    for _ in range(_MAX_CONCURRENCY_RETRIES):
+        try:
+            return _commit_reception(db, organization_id, codigo)
+        except StaleDataError:
+            db.rollback()
+        except Exception:
+            db.rollback()
+            raise
+
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="No se pudo confirmar la recepción por alta concurrencia; reintenta",
+    )
+
+
+def _commit_reception(
+    db: Session, organization_id: uuid.UUID, codigo: str
+) -> ConfirmReceptionResult:
+    """Un intento de confirmación, dentro de una sola transacción."""
     donation = db.scalar(
         select(Donation)
         .where(Donation.codigo_seguimiento == codigo)
