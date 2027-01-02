@@ -15,6 +15,7 @@ Siguen el ciclo de vida de un aporte (caso positivo, negativo y límite):
 | E2E-3 | Aporte que supera lo que falta es rechazado | TC-CU05-02 | `e2e_3_sobrestock.cy.js` |
 | E2E-4 | Aporte que completa la meta y luego se cancela | TC-CU05-03 | `e2e_4_cancelacion.cy.js` |
 | E2E-6 | Alta, acreditación y aprobación de una organización | CU-01, CU-02, CU-14 | `e2e_6_alta_organizacion.cy.js` |
+| E2E-11 | Administración: catálogo de insumos, emergencias y métricas del panel | CU-12, CU-13, CU-19 | `e2e_11_administracion.cy.js` |
 
 ## Requisitos
 

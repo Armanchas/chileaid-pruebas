@@ -56,10 +56,10 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 | `CU-07` | Confirmar recepción de aporte | `IT-7`, `IT-8`, `test_cu07_confirmar_recepcion` |
 | `CU-08` | Gestionar inventario | `IT-7`, `IT-8`, `test_cu08_inventario` |
 | `CU-09` | Gestionar cuenta de usuario | `IT-9`, `IT-10` |
-| `CU-10` | Localizar centros de acopio cercanos | `IT-1`, `IT-2`, `IT-11` |
-| `CU-11` | Visualizar información en el mapa | `IT-11`, `IT-12` |
+| `CU-10` | Localizar centros de acopio cercanos | `IT-1`, `IT-2`, `IT-11`, `IT-22` |
+| `CU-11` | Visualizar información en el mapa | `IT-11`, `IT-12`, `IT-22` |
 | `CU-12` | Gestionar catálogo global de insumos | `IT-15`, `IT-16` |
-| `CU-13` | Visualizar métricas globales de la plataforma | `IT-5`, `IT-15`, `IT-16` |
+| `CU-13` | Visualizar métricas globales de la plataforma | `IT-5`, `IT-15`, `IT-16`, `IT-23` |
 | `CU-14` | Gestionar perfil e información institucional | `IT-3`, `IT-4`, `IT-9`, `IT-10`, `IT-19` |
 | `CU-15` | Registrar lotes de distribución y despachos | `IT-7`, `IT-8`, `IT-15`, `test_cu08_inventario` |
 | `CU-16` | Registrar donante particular | `IT-9`, `IT-10` |
@@ -360,6 +360,41 @@ De acuerdo con la arquitectura en capas del backend (`routers → schemas → se
 
 ---
 
+### Integración 10: Mapa y métricas derivadas de flujos reales (`center_service` + `stats_service` + `activity_service` ↔ BD)
+
+#### `IT-22` – Estado de saturación del mapa según aportes reales y centros sin coordenadas
+- **Integración**: `routers/donation.py` + `routers/center.py` → `donation_service` ↔ `center_service` (`_cobertura`, `_center_estado`, `filter_centers`) ↔ BD (`centers`, `needs`, `donations`)
+- **Precondiciones/Fixture**:
+  - Organización de `Biobío` con tres centros georreferenciados vinculados a una emergencia activa, cada uno con una necesidad (metas 100, 100 y 40), y un cuarto centro sin coordenadas.
+  - Organización de `Maule` con un centro georreferenciado.
+  - Donante autenticado.
+- **Entrada**: `POST /donations` por 1 unidad (centro B) y por 40 unidades (centro C); `GET /centers` con `region`, `emergenciaId`, `estado` y `orden`.
+- **Pasos**:
+  1. Comprometer los aportes por la API.
+  2. Consultar el mapa filtrado por región y emergencia.
+  3. Filtrar por `estado=critico`, ordenar por `cobertura_asc` y filtrar por una región sin centros.
+  4. Consultar el listado y el detalle del centro sin coordenadas.
+- **Resultados esperados**:
+  - Centro A: cobertura `0` y estado `critico`; centro B: `1` y `en_capacidad`; centro C: `100` y `cerrado`, sin necesidades urgentes.
+  - El filtro por región y emergencia excluye al centro de `Maule` y al centro sin emergencia; `estado=critico` devuelve solo los centros con cobertura 0; el orden es ascendente por cobertura; `Atacama` devuelve `[]`.
+  - El centro sin coordenadas sigue en el listado con `latitud` y `longitud` nulas y su detalle responde `200`.
+
+#### `IT-23` – Métricas globales y feed de actividad calculados sobre los flujos reales
+- **Integración**: `routers/auth.py` + `routers/admin.py` + `routers/donation.py` + `routers/org.py` → `org_service`, `admin_service`, `donation_service`, `reception_service`, `distribution_service` → `stats_service` + `activity_service` ↔ BD
+- **Precondiciones/Fixture**: Administrador autenticado sobre una base vacía; un evento de actividad con fecha de hace tres días.
+- **Entrada**: `POST /auth/register/org`, `POST /admin/orgs/{id}/approve`, dos `POST /donations`, `POST /donations/{id}/cancel`, `POST /org/receptions/confirm`, `POST /org/lots`; luego `GET /admin/stats`, `GET /admin/activity` y `GET /stats`.
+- **Pasos**:
+  1. Comprobar métricas en cero y feed vacío antes de operar.
+  2. Registrar una organización y aprobarla desde el panel.
+  3. Comprometer dos aportes, cancelar uno, confirmar la recepción del otro y registrar un lote de salida.
+  4. Consultar las métricas del administrador, el feed y las métricas públicas.
+- **Resultados esperados**:
+  - Base vacía: todas las métricas en `0` y feed `[]`.
+  - Tras el registro, `organizacionesPendientes == 1`; tras aprobar, el feed muestra los eventos nuevos antes que el evento antiguo.
+  - Métricas finales: 2 organizaciones activas, 0 pendientes, 1 donación (la cancelada no cuenta), 1 en los últimos 7 días, 1 emergencia activa, 1 centro operativo y 1 entrega. `/stats` entrega 1 centro, 1 donante, 1 aporte y 1 emergencia.
+
+---
+
 ## 3. Implementación
 
 Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin dependencias de UI ni contenedores externos):
@@ -383,6 +418,8 @@ Los scripts y pruebas de integración viven en `chileaid-backend/tests/` (sin de
 | [test_cu02_acceso_organizaciones.py](../chileaid-backend/tests/integration/test_cu02_acceso_organizaciones.py) | `IT-18`: permisos por estado y desactivación/reactivación con el mismo token |
 | [test_cu01_documentos_registro.py](../chileaid-backend/tests/integration/test_cu01_documentos_registro.py) | `IT-19`: perfil y documentos de organizaciones pendientes; rechazo de accesos y archivos ajenos |
 | [test_cu05_conflicto_concurrencia.py](../chileaid-backend/tests/integration/test_cu05_conflicto_concurrencia.py) | `IT-20`: conflictos de concurrencia, reintento y respuesta 409 sin guardar el aporte rechazado |
+| [test_it_mapa_saturacion.py](../chileaid-backend/tests/integration/test_it_mapa_saturacion.py) | `IT-22`: saturación del mapa según aportes reales, filtros combinados y centros sin coordenadas (`CU-10`, `CU-11`) |
+| [test_it_metricas_flujos_reales.py](../chileaid-backend/tests/integration/test_it_metricas_flujos_reales.py) | `IT-23`: métricas globales y feed de actividad calculados sobre registro, aprobación, aportes, recepción y lotes (`CU-13`) |
 
 Cada caso valida:
 1. **Respuesta HTTP/JSON** del controlador FastAPI (`status_code` y DTOs con alias camelCase).
