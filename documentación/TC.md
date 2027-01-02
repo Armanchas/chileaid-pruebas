@@ -789,3 +789,102 @@ Cada caso usa datos independientes. Datos válidos: nombre Ana, apellido Pérez,
 4. Consultar la cuenta persistida y verificar que su hash corresponda a la contraseña de seis caracteres.
 
 **Resultados esperados**: registro 201, perfil 200 con el correo indicado y sesión inmediata; la contraseña se almacena protegida.
+
+## CU-10 — Localizar centros de acopio cercanos
+
+Cada caso usa datos independientes. Preparar una emergencia activa «Incendio Biobío 2026» y cuatro centros con coordenadas: Centro Penco y Centro Lota (región Biobío, vinculados a la emergencia), Centro Chillán (Biobío, sin emergencia) y Centro Talca (Maule, sin emergencia). La consulta `GET /centers` es pública y no requiere sesión. El servicio de geocodificación se reemplaza por un doble de prueba.
+
+### TC-CU10-01 — Filtro por región y emergencia exitoso
+
+**Pasos detallados**
+1. Consultar `GET /centers` con `region=Biobío` y el `emergenciaId` de «Incendio Biobío 2026».
+2. Revisar los nombres y las coordenadas de los centros recibidos.
+
+**Resultados esperados**: respuesta 200 con Centro Penco y Centro Lota únicamente; Centro Chillán (sin emergencia) y Centro Talca (otra región) quedan fuera. Todos los centros recibidos tienen latitud y longitud.
+
+### TC-CU10-02 — Ningún centro cumple los filtros
+
+**Pasos detallados**
+1. Consultar `GET /centers` con `region=Atacama`.
+
+**Resultados esperados**: respuesta 200 con una lista vacía; el mapa se muestra sin marcadores.
+
+### TC-CU10-03 — Centro creado sin coordenadas se ubica por su dirección
+
+**Datos y precondiciones**: organización activa de región Biobío, sin centro. El doble de Nominatim responde `-36.8270, -73.0503`.
+
+**Pasos detallados**
+1. La organización crea su centro con `POST /org/center`, dirección «Barros Arana 500», zona «Concepción» y sin coordenadas.
+2. Revisar la consulta que recibió el doble de Nominatim.
+3. Consultar `GET /centers?region=Biobío` y buscar el centro creado.
+
+**Resultados esperados**: alta 201; Nominatim recibe una única consulta «Barros Arana 500, Concepción, Chile» y el centro aparece en el listado con latitud `-36.8270` y longitud `-73.0503`.
+
+## CU-12 — Gestionar catálogo global de insumos
+
+Cada caso usa datos independientes. Preparar el administrador `admin-cu12@prueba.cl` con contraseña `clave-1234` y conservar su token para las llamadas a `/admin/catalog`.
+
+### TC-CU12-01 — Alta de insumo exitosa
+
+**Pasos detallados**
+1. Enviar `POST /admin/catalog` con nombre «Pañales», categoría `higiene` y unidad `paquetes`.
+2. Consultar `GET /admin/catalog`.
+3. Iniciar sesión con una organización activa y consultar `GET /org/catalog/insumos`.
+
+**Resultados esperados**: alta 201 con el insumo activo; aparece en el catálogo del administrador y en el de la organización.
+
+### TC-CU12-02 — Alta rechazada por nombre duplicado
+
+**Datos y precondiciones**: el catálogo tiene el insumo activo «Agua embotellada».
+
+**Pasos detallados**
+1. Enviar `POST /admin/catalog` con nombre «AGUA EMBOTELLADA», categoría `agua` y unidad `litros`.
+2. Contar los insumos con ese nombre, sin distinguir mayúsculas.
+
+**Resultados esperados**: respuesta 409 informando el duplicado; sigue existiendo un solo insumo con ese nombre.
+
+### TC-CU12-03 — Baja bloqueada por una necesidad activa y reactivación posterior
+
+**Datos y precondiciones**: el insumo «Frazada polar» (unidad `unidades`) está en una necesidad activa de una organización activa.
+
+**Pasos detallados**
+1. Enviar `DELETE /admin/catalog/{id}` del insumo.
+2. La organización cierra su necesidad con `PATCH /org/needs/{id}/cerrar`.
+3. Repetir la baja y consultar `GET /admin/catalog`.
+4. Enviar `POST /admin/catalog` con nombre «frazada polar», categoría `abrigo` y unidad `cajas`.
+
+**Resultados esperados**: la primera baja responde 409; tras cerrar la necesidad, la baja responde 200 y el insumo desaparece del catálogo. El alta final responde 201 con el mismo identificador, unidad `cajas` y el insumo activo de nuevo.
+
+## CU-13 — Visualizar métricas globales de la plataforma
+
+Cada caso usa datos independientes. Preparar el administrador `admin-cu13@prueba.cl` con contraseña `clave-1234`. El panel se compone de `GET /admin/stats` y `GET /admin/activity`.
+
+### TC-CU13-01 — Panel con métricas y actividad reciente
+
+**Datos y precondiciones**: una organización activa con un centro operativo vinculado a una emergencia activa, una organización pendiente, un aporte pendiente, un aporte cancelado y un lote de distribución. Feed con un evento «org_registrada» de ayer y un evento «org_aprobada» de hoy.
+
+**Pasos detallados**
+1. Iniciar sesión como administrador.
+2. Consultar `GET /admin/stats` y `GET /admin/activity`.
+
+**Resultados esperados**: ambas respuestas 200. Métricas: 1 organización activa, 1 pendiente, 1 donación total y 1 en los últimos 7 días (la cancelada no cuenta), 1 emergencia activa, 1 centro operativo y 1 entrega. El feed muestra primero «org_aprobada» y después «org_registrada».
+
+### TC-CU13-02 — Usuario sin rol de administrador
+
+**Datos y precondiciones**: un donante y una organización activa con sesión iniciada.
+
+**Pasos detallados**
+1. Con el token de cada uno, consultar `GET /admin/stats` y `GET /admin/activity`.
+
+**Resultados esperados**: las cuatro consultas responden 403.
+
+### TC-CU13-03 — Plataforma sin actividad
+
+**Datos y precondiciones**: base vacía, salvo el administrador.
+
+**Pasos detallados**
+1. Consultar el panel.
+2. Registrar una organización nueva con `POST /auth/register/org`.
+3. Consultar el panel de nuevo.
+
+**Resultados esperados**: en la primera consulta todas las métricas están en 0 y el feed está vacío. Después del registro, el feed muestra un solo evento «org_registrada» y hay 1 organización pendiente.
